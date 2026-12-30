@@ -1,0 +1,103 @@
+// PlugWork signup backend (Vercel serverless function).
+// Stores every worker/business signup in Turso so Muse can check and
+// notify the owner, and optionally emails each signup via Resend.
+//
+// Required Vercel env vars:
+//   TURSO_DATABASE_URL   e.g. libsql://plugwork-<org>.turso.io
+//   TURSO_AUTH_TOKEN
+// Optional:
+//   RESEND_API_KEY + SIGNUP_NOTIFY_EMAIL (+ SIGNUP_FROM_EMAIL)
+
+const FIELDS = {
+  worker: ["name", "phone", "area", "work", "nin"],
+  business: ["business", "name", "phone", "need"],
+};
+
+function clean(v) {
+  return String(v ?? "").trim().slice(0, 300);
+}
+
+async function turso(sql, args) {
+  const base = process.env.TURSO_DATABASE_URL.replace(/^libsql:\/\//, "https://");
+  const res = await fetch(`${base}/v2/pipeline`, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${process.env.TURSO_AUTH_TOKEN}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      requests: [
+        {
+          type: "execute",
+          stmt: {
+            sql,
+            args: args.map((a) => ({ type: "text", value: String(a) })),
+          },
+        },
+        { type: "close" },
+      ],
+    }),
+  });
+  if (!res.ok) throw new Error(`turso ${res.status}`);
+  const data = await res.json();
+  const first = data.results?.[0];
+  if (first?.type === "error") throw new Error(first.error?.message || "turso error");
+  return data;
+}
+
+async function notifyEmail(type, data) {
+  if (!process.env.RESEND_API_KEY || !process.env.SIGNUP_NOTIFY_EMAIL) return;
+  const lines = Object.entries(data).map(([k, v]) => `${k}: ${v}`).join("\n");
+  await fetch("https://api.resend.com/emails", {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${process.env.RESEND_API_KEY}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      from: process.env.SIGNUP_FROM_EMAIL || "PlugWork <onboarding@resend.dev>",
+      to: [process.env.SIGNUP_NOTIFY_EMAIL],
+      subject: `New PlugWork ${type} signup: ${data.name || data.business || ""}`,
+      text: `New ${type} signup on plugwork.vercel.app\n\n${lines}`,
+    }),
+  });
+}
+
+export default async function handler(req, res) {
+  if (req.method !== "POST") return res.status(405).json({ ok: false, error: "POST only" });
+  if (!process.env.TURSO_DATABASE_URL || !process.env.TURSO_AUTH_TOKEN) {
+    // Never fake a save: tell the visitor honestly until the backend is connected.
+    return res.status(503).json({ ok: false, error: "Signups are not connected yet. Please try again shortly." });
+  }
+
+  const type = req.body?.type;
+  if (!FIELDS[type]) return res.status(400).json({ ok: false, error: "Unknown signup type" });
+
+  const data = {};
+  for (const f of FIELDS[type]) {
+    data[f] = clean(req.body?.[f]);
+    if (!data[f]) return res.status(400).json({ ok: false, error: `Missing ${f}` });
+  }
+  if (data.phone.replace(/\D/g, "").length < 7) {
+    return res.status(400).json({ ok: false, error: "Enter a valid phone number" });
+  }
+
+  try {
+    await turso(
+      "CREATE TABLE IF NOT EXISTS signups (id INTEGER PRIMARY KEY AUTOINCREMENT, type TEXT, data TEXT, created_at TEXT)",
+      []
+    );
+    await turso("INSERT INTO signups (type, data, created_at) VALUES (?, ?, ?)", [
+      type,
+      JSON.stringify(data),
+      new Date().toISOString(),
+    ]);
+  } catch (e) {
+    return res.status(502).json({ ok: false, error: "Could not save your signup. Please try again." });
+  }
+
+  // Email is best-effort; the stored row is the record Muse checks.
+  try { await notifyEmail(type, data); } catch {}
+
+  return res.status(200).json({ ok: true });
+}
