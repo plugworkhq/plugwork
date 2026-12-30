@@ -13,6 +13,12 @@ const FIELDS = {
   business: ["business", "name", "phone", "need"],
 };
 
+// Optional fields: stored/emailed when provided, never required.
+const OPTIONAL_FIELDS = {
+  worker: ["referred_by"],
+  business: [],
+};
+
 function clean(v) {
   return String(v ?? "").trim().slice(0, 300);
 }
@@ -77,6 +83,10 @@ export default async function handler(req, res) {
   for (const f of FIELDS[type]) {
     data[f] = clean(req.body?.[f]);
     if (!data[f]) return res.status(400).json({ ok: false, error: `Missing ${f}` });
+  }
+  for (const f of OPTIONAL_FIELDS[type] || []) {
+    const v = clean(req.body?.[f]).slice(0, 80);
+    if (v) data[f] = v;
   }
   if (data.phone.replace(/\D/g, "").length < 7) {
     return res.status(400).json({ ok: false, error: "Enter a valid phone number" });
