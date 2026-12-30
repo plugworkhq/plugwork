@@ -1,0 +1,9 @@
+# PlugWork — https://plugwork.ng/robots.txt
+# Allow all crawlers to index the public site.
+# If private/admin/app-only paths are added later, Disallow them here
+# (robots.txt controls crawling, not access — protect private pages with login).
+
+User-agent: *
+Allow: /
+
+Sitemap: https://plugwork.ng/sitemap.xml
