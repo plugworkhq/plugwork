@@ -212,6 +212,7 @@ export default async function handler(req, res) {
     if (phone.length < 10 || phone.length > 15) return res.status(400).json({ ok: false, error: "Enter a valid phone number" });
     if (email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return res.status(400).json({ ok: false, error: "Enter a valid email or leave it blank" });
     if (password.length < 8) return res.status(400).json({ ok: false, error: "Password must be at least 8 characters" });
+    if (req.body?.policies_accepted !== true) return res.status(400).json({ ok: false, error: "Tick the agreement box to accept PlugWork policies" });
 
     const existing = await turso(
       "SELECT id FROM accounts WHERE phone = ? OR (? != '' AND email = ?)",
@@ -235,7 +236,7 @@ export default async function handler(req, res) {
       );
       await turso("INSERT INTO signups (type, data, created_at) VALUES (?, ?, ?)", [
         type,
-        JSON.stringify({ name, city, phone, email, auth: "password" }),
+        JSON.stringify({ name, city, phone, email, auth: "password", policy_version: "2026-12-31", policies_accepted_at: now }),
         now,
       ]);
     } catch {}

@@ -94,6 +94,11 @@ export default async function handler(req, res) {
   if (!NIGERIA_STATES.includes(data.state)) {
     return res.status(400).json({ ok: false, error: "Choose your state (all 36 states + FCT)" });
   }
+  if (req.body?.policies_accepted !== "yes" && req.body?.policies_accepted !== true) {
+    return res.status(400).json({ ok: false, error: "Tick the agreement box to accept PlugWork policies" });
+  }
+  data.policy_version = "2026-12-31";
+  data.policies_accepted_at = new Date().toISOString();
   if (data.phone.replace(/\D/g, "").length < 7) {
     return res.status(400).json({ ok: false, error: "Enter a valid phone number" });
   }
