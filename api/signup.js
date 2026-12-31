@@ -11,8 +11,8 @@ import { sendPlugWorkEmail } from "./_email.js";
 
 const NIGERIA_STATES = ["Abia", "Adamawa", "Akwa Ibom", "Anambra", "Bauchi", "Bayelsa", "Benue", "Borno", "Cross River", "Delta", "Ebonyi", "Edo", "Ekiti", "Enugu", "FCT (Abuja)", "Gombe", "Imo", "Jigawa", "Kaduna", "Kano", "Katsina", "Kebbi", "Kogi", "Kwara", "Lagos", "Nasarawa", "Niger", "Ogun", "Ondo", "Osun", "Oyo", "Plateau", "Rivers", "Sokoto", "Taraba", "Yobe", "Zamfara"];
 const FIELDS = {
-  worker: ["name", "phone", "email", "state", "area", "work", "nin"],
-  business: ["business", "name", "phone", "email", "state", "area", "need", "workplace_address", "supervisor_phone"],
+  worker: ["name, "phone", "email", "state", "area", "work", "nin","how_heard"],
+  business: ["business", "name", "phone", "email", "state", "area", "need", "workplace_address", "supervisor_phone","how_heard"],
 };
 const EMAIL_RE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 
