@@ -64,7 +64,7 @@ export default async function handler(req, res) {
   if (req.method==="POST" && !guard(req,res,{key:"support",limit:30})) return;
   if (req.method === "GET") {
     const whatsapp = clean(process.env.SUPPORT_WHATSAPP_NUMBER, 20).replace(/\D/g, "");
-    return res.status(200).json({ ok: true, whatsapp: whatsapp || null, email: "plugworkhq.ng@gmail.com" });
+    return res.status(200).json({ ok: true, whatsapp: whatsapp || null, email: "help@plugwork.ng" });
   }
   if (req.method !== "POST") return res.status(405).json({ ok: false, error: "POST only" });
 
@@ -117,7 +117,7 @@ export default async function handler(req, res) {
 
   if (!stored && !emailed) {
     // Never fake a send.
-    return res.status(503).json({ ok: false, error: "Support is not connected yet. Please email plugworkhq.ng@gmail.com." });
+    return res.status(503).json({ ok: false, error: "Support is not connected yet. Please email help@plugwork.ng." });
   }
   return res.status(200).json({ ok: true, stored, emailed });
 }

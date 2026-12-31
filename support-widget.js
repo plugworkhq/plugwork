@@ -7,7 +7,7 @@
   if (window.__plugworkSupport) return;
   window.__plugworkSupport = true;
 
-  var SUPPORT_EMAIL = "plugworkhq.ng@gmail.com";
+  var SUPPORT_EMAIL = "help@plugwork.ng";
   var whatsapp = null;
 
   var FAQS = [

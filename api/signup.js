@@ -70,7 +70,7 @@ async function welcomeEmail(type, data) {
       ? ["Create your account on plugwork.ng", "Upload your NIN slip/card + selfie privately in the Verify section (website only, never WhatsApp)", "Add your payout bank account — the name must match your NIN", "We will email you shift offers and updates once verified"]
       : ["Create a business account on plugwork.ng", "Complete Business Verification: responsible-person ID + selfie, CAC certificate/RC-BN for registered businesses or address proof for hosts/households", "Confirm exact workplace, supervisor and safe-workplace duties", "Workers are dispatched only after approval — we will email booking and account alerts"],
     cta: { label: worker ? "Verify and find shifts" : "Complete business verification", url: "https://plugwork.ng" },
-    note: "You agreed to receive PlugWork updates and notifications at this email. To stop marketing emails, reply to this email or contact plugworkhq.ng@gmail.com.",
+    note: "You agreed to receive PlugWork updates and notifications at this email. To stop marketing emails, reply to this email or contact help@plugwork.ng.",
   });
 }
 

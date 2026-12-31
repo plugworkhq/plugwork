@@ -53,7 +53,7 @@ ${paras}${list}${button}${noteHtml}
 <strong>PlugWork Support</strong><br>
 Work hourly. Get paid hourly.<br>
 <a href="${SITE}" style="color:#0a7d3b;font-weight:bold;text-decoration:none;">plugwork.ng</a> &middot;
-<a href="mailto:plugworkhq.ng@gmail.com" style="color:#0a7d3b;text-decoration:none;">plugworkhq.ng@gmail.com</a><br>
+<a href="mailto:help@plugwork.ng" style="color:#0a7d3b;text-decoration:none;">help@plugwork.ng</a><br>
 <span style="color:#5b6b7b;">Instagram @plugworkhq &middot; TikTok @plugwork.ng</span>
 </td></tr></table></td></tr>
 <tr><td style="padding:20px 28px 26px;font-size:12px;line-height:1.6;color:#7a8a99;">
@@ -71,7 +71,7 @@ PlugWork &mdash; connecting verified workers with businesses across Nigeria.
     "",
     "PlugWork Support",
     "Work hourly. Get paid hourly.",
-    "https://plugwork.ng | plugworkhq.ng@gmail.com",
+    "https://plugwork.ng | help@plugwork.ng",
     "Instagram @plugworkhq | TikTok @plugwork.ng",
     "",
     "Never pay anyone to join PlugWork. Never send NIN, ID, selfie or bank details by email or WhatsApp — verification happens only on plugwork.ng. WhatsApp is for support only.",

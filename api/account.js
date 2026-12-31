@@ -157,7 +157,7 @@ async function welcomeEmail(type, name, email) {
       ? ["Upload your NIN slip/card + selfie privately in the Verify section (website only, never WhatsApp)", "Add your payout bank account — the name must match your NIN", "We will email you shift offers and updates once verified"]
       : ["Complete Business Verification on the website", "Post a shift any time — workers are dispatched only after approval", "We will email worker availability, booking confirmations and account alerts"],
     cta: { label: worker ? "Verify and find shifts" : "Post a shift", url: "https://plugwork.ng" },
-    note: "You agreed to receive PlugWork updates and notifications at this email. To stop marketing emails, reply to this email or contact plugworkhq.ng@gmail.com." });
+    note: "You agreed to receive PlugWork updates and notifications at this email. To stop marketing emails, reply to this email or contact help@plugwork.ng." });
 }
 
 async function notifyOwner(type, data) {
