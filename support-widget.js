@@ -49,7 +49,9 @@
     "#pw-support-btn,#pw-support-panel,#pw-support-panel *{box-sizing:border-box;margin:0}",
     "#pw-support-btn,#pw-support-panel button,#pw-support-panel input,#pw-support-panel select,#pw-support-panel textarea{width:auto;font-family:Inter,system-ui,sans-serif}",
     "#pw-support-panel form{margin:0;padding:0}",
-    "#pw-support-btn{position:fixed;right:max(16px,env(safe-area-inset-right));bottom:96px;z-index:90;display:flex;align-items:center;justify-content:center;width:56px;height:56px;min-width:56px;min-height:56px;max-width:56px;background:#0a7a42;color:#fff;border:0;border-radius:50%;padding:0;box-shadow:0 12px 30px rgba(11,31,58,.28);cursor:pointer}",
+    "#pw-support-btn{position:fixed;right:max(16px,env(safe-area-inset-right));bottom:96px;z-index:90;display:flex;align-items:center;justify-content:center;width:56px;height:56px;min-width:56px;min-height:56px;max-width:56px;background:linear-gradient(145deg,#0b8a4b,#075c33);color:#fff;border:2px solid #fff;border-radius:50%;padding:0;overflow:hidden;box-shadow:0 12px 30px rgba(11,31,58,.32);cursor:pointer}",
+    "#pw-support-btn svg{display:block;width:54px;height:54px;flex:0 0 auto;pointer-events:none}",
+    "#pw-support-btn:hover{filter:brightness(1.06)}",
     "#pw-support-btn:focus-visible,#pw-support-panel button:focus-visible,#pw-support-panel a:focus-visible,#pw-support-panel input:focus-visible,#pw-support-panel textarea:focus-visible,#pw-support-panel select:focus-visible{outline:3px solid #0b1f3a;outline-offset:2px}",
     "#pw-support-panel{position:fixed;right:max(16px,env(safe-area-inset-right));bottom:156px;z-index:91;width:min(380px,calc(100vw - 32px));max-width:calc(100vw - 32px);max-height:min(640px,calc(100dvh - 180px));display:flex;flex-direction:column;background:#fff;color:#0b1f3a;border:1px solid #dbe5dd;border-radius:20px;box-shadow:0 24px 60px rgba(11,31,58,.30);font:400 15px/1.45 Inter,system-ui,sans-serif;overflow:hidden;overscroll-behavior:contain}",
     "#pw-support-panel[hidden]{display:none}",
@@ -101,7 +103,27 @@
   btn.setAttribute("aria-controls", "pw-support-panel");
   btn.setAttribute("aria-label", "Live support");
   btn.title = "Live support";
-  btn.innerHTML = '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4.5h16a1 1 0 0 1 1 1V16a1 1 0 0 1-1 1H9.5L4 21z"/></svg>';
+  /* Customer-support picture: a friendly headset agent portrait (inline SVG
+     illustration, no emoji and no external image request). */
+  btn.innerHTML =
+    '<svg viewBox="0 0 64 64" role="img" aria-hidden="true" focusable="false">' +
+      '<circle cx="32" cy="32" r="31" fill="#e9f7ef"/>' +
+      '<path d="M13 64c1.8-9.2 8.7-14 19-14s17.2 4.8 19 14z" fill="#0b1f3a"/>' +
+      '<path d="M26 51.5 32 58l6-6.5-2.2-3.2h-7.6z" fill="#ffffff"/>' +
+      '<path d="M28.5 43.5h7v6.2c0 2-1.5 3.3-3.5 3.3s-3.5-1.3-3.5-3.3z" fill="#8a5a34"/>' +
+      '<ellipse cx="32" cy="31" rx="13.5" ry="15.5" fill="#a06a3b"/>' +
+      '<path d="M18.8 29.5c-.7-9.7 4.7-16 13.2-16s13.9 6.3 13.2 16c-1.7-6.2-5.8-9-13.2-9s-11.5 2.8-13.2 9z" fill="#171717"/>' +
+      '<circle cx="26.8" cy="31.5" r="1.45" fill="#171717"/>' +
+      '<circle cx="37.2" cy="31.5" r="1.45" fill="#171717"/>' +
+      '<path d="M27.8 38.2c2.5 2.3 5.9 2.3 8.4 0" fill="none" stroke="#5d341d" stroke-width="1.8" stroke-linecap="round"/>' +
+      '<path d="M17.5 31.5c0-10.4 6.2-17.5 14.5-17.5s14.5 7.1 14.5 17.5" fill="none" stroke="#0b1f3a" stroke-width="4" stroke-linecap="round"/>' +
+      '<rect x="13.8" y="29" width="7.4" height="13" rx="3.7" fill="#0b1f3a"/>' +
+      '<rect x="42.8" y="29" width="7.4" height="13" rx="3.7" fill="#0b1f3a"/>' +
+      '<rect x="16.1" y="31.4" width="2.8" height="8.2" rx="1.4" fill="#22c55e"/>' +
+      '<rect x="45.1" y="31.4" width="2.8" height="8.2" rx="1.4" fill="#22c55e"/>' +
+      '<path d="M46.5 41.5c-.4 4.7-3.7 7.3-9.2 7.8" fill="none" stroke="#0b1f3a" stroke-width="3" stroke-linecap="round"/>' +
+      '<circle cx="35.8" cy="49.4" r="2.7" fill="#0a7a42" stroke="#ffffff" stroke-width="1.2"/>' +
+    '</svg>';
   root.appendChild(btn);
 
   var panel = document.createElement("section");

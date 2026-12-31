@@ -1,5 +1,5 @@
 /* PlugWork service worker — offline shell only. Never cache API/signup data. */
-const CACHE = "plugwork-shell-v13-support-round-icon";
+const CACHE = "plugwork-shell-v14-support-headset-picture";
 const SHELL = [
   "/",
   "/index.html",
