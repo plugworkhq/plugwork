@@ -1,3 +1,4 @@
+import { sendPlugWorkEmail } from "./_email.js";
 // PlugWork signup backend (Vercel serverless function).
 // Stores every worker/business signup in Turso so Muse can check and
 // notify the owner, and optionally emails each signup via Resend.
@@ -54,43 +55,32 @@ async function turso(sql, args) {
 }
 
 async function welcomeEmail(type, data) {
-  if (!process.env.RESEND_API_KEY || !data.email) return;
   const first = String(data.name || "").split(" ")[0] || "there";
-  const next = type === "worker"
-    ? "Next steps: create your account at https://plugwork.ng, then upload your NIN slip/card + selfie privately in the Verify section on the website (never on WhatsApp). Once verified, we will email you shift offers and updates."
-    : "Next steps: create a business account at https://plugwork.ng and complete Business Verification (responsible-person ID + selfie, CAC certificate/RC-BN for registered businesses or address proof for hosts/households, exact workplace and supervisor). Workers are dispatched only after approval. We will email booking and account alerts.";
-  await fetch("https://api.resend.com/emails", {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${process.env.RESEND_API_KEY}`,
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify({
-      from: process.env.SIGNUP_FROM_EMAIL || "PlugWork <onboarding@resend.dev>",
-      to: [data.email],
-      reply_to: process.env.SIGNUP_NOTIFY_EMAIL || undefined,
-      subject: "Welcome to PlugWork — you are in",
-      text: `Hi ${first},\n\nWelcome to PlugWork. Your ${type} signup is saved.\n\n${next}\n\nNever pay anyone to join PlugWork, and never send NIN, ID, selfie or bank details on WhatsApp or by email — verification and bank details happen only on plugwork.ng. WhatsApp is for support only.\n\nYou agreed to receive PlugWork updates and notifications at this email. To stop marketing emails, reply to this email or contact plugworkhq.ng@gmail.com.\n\nPlugWork — Get plugged. Get paid. Same day.\nhttps://plugwork.ng`,
-    }),
+  const worker = type === "worker";
+  await sendPlugWorkEmail({
+    to: data.email, replyTo: process.env.SIGNUP_NOTIFY_EMAIL || undefined,
+    subject: "Welcome to PlugWork — you are in",
+    preheader: "Work hourly. Get paid hourly. Across all 36 states + FCT.",
+    heading: `Welcome to PlugWork, ${first}`,
+    paragraphs: [
+      `Your ${type} signup is saved. PlugWork connects verified workers with businesses across all 36 states + FCT (Abuja) — work hourly, get paid hourly, with the rate and hours shown before you accept.`,
+      worker ? "Your next steps:" : "Your next steps:",
+    ],
+    bullets: worker
+      ? ["Create your account on plugwork.ng", "Upload your NIN slip/card + selfie privately in the Verify section (website only, never WhatsApp)", "Add your payout bank account — the name must match your NIN", "We will email you shift offers and updates once verified"]
+      : ["Create a business account on plugwork.ng", "Complete Business Verification: responsible-person ID + selfie, CAC certificate/RC-BN for registered businesses or address proof for hosts/households", "Confirm exact workplace, supervisor and safe-workplace duties", "Workers are dispatched only after approval — we will email booking and account alerts"],
+    cta: { label: worker ? "Verify and find shifts" : "Complete business verification", url: "https://plugwork.ng" },
+    note: "You agreed to receive PlugWork updates and notifications at this email. To stop marketing emails, reply to this email or contact plugworkhq.ng@gmail.com.",
   });
 }
 
 async function notifyEmail(type, data) {
-  if (!process.env.RESEND_API_KEY || !process.env.SIGNUP_NOTIFY_EMAIL) return;
-  const lines = Object.entries(data).map(([k, v]) => `${k}: ${v}`).join("\n");
-  await fetch("https://api.resend.com/emails", {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${process.env.RESEND_API_KEY}`,
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify({
-      from: process.env.SIGNUP_FROM_EMAIL || "PlugWork <onboarding@resend.dev>",
-      to: [process.env.SIGNUP_NOTIFY_EMAIL],
-      subject: `New PlugWork ${type} signup: ${data.name || data.business || ""}`,
-      text: `New ${type} signup on plugwork.vercel.app\n\n${lines}`,
-    }),
-  });
+  if (!process.env.SIGNUP_NOTIFY_EMAIL) return;
+  const lines = Object.entries(data).map(([k, v]) => `${k}: ${v}`);
+  await sendPlugWorkEmail({ to: process.env.SIGNUP_NOTIFY_EMAIL,
+    subject: `New PlugWork ${type} signup: ${data.name || data.business || ""}`,
+    heading: `New ${type} signup`, paragraphs: lines,
+    cta: { label: "Open PlugWork admin", url: "https://plugwork.ng/admin.html" } });
 }
 
 import { guard } from "./_security.js";

@@ -1,3 +1,4 @@
+import { sendPlugWorkEmail } from "./_email.js";
 // PlugWork password accounts (Vercel serverless function).
 //
 // POST { mode:"register", account_type:"worker"|"business", name, city (state),
@@ -136,53 +137,36 @@ async function sessionAccount(req) {
 }
 
 async function sendResetEmail(email, token) {
-  if (!process.env.RESEND_API_KEY) return false;
   const link = `https://plugwork.ng/?reset=${encodeURIComponent(token)}#account`;
-  const res = await fetch("https://api.resend.com/emails", {
-    method: "POST",
-    headers: { Authorization: `Bearer ${process.env.RESEND_API_KEY}`, "Content-Type": "application/json" },
-    body: JSON.stringify({
-      from: process.env.SIGNUP_FROM_EMAIL || "PlugWork <onboarding@resend.dev>",
-      to: [email],
-      subject: "Reset your PlugWork password",
-      text: `Reset your PlugWork password (link expires in 1 hour):\n\n${link}\n\nIf you did not ask for this, ignore this email.`,
-    }),
-  });
-  return res.ok;
+  return sendPlugWorkEmail({ to: email, subject: "Reset your PlugWork password",
+    preheader: "Your PlugWork password reset link expires in 1 hour.",
+    heading: "Reset your password",
+    paragraphs: ["Tap the button below to choose a new PlugWork password. This link expires in 1 hour.", "If you did not ask for this, ignore this email — your password stays the same."],
+    cta: { label: "Reset my password", url: link } });
 }
 
 async function welcomeEmail(type, name, email) {
-  if (!process.env.RESEND_API_KEY || !email) return;
   const first = String(name || "").split(" ")[0] || "there";
-  const next = type === "worker"
-    ? "Next: upload your NIN slip/card + selfie privately in the Verify section at https://plugwork.ng (website only, never WhatsApp). Once verified, we will email you shift offers and updates."
-    : "We will email you worker availability, booking confirmations and account alerts. Post a shift any time at https://plugwork.ng.";
-  await fetch("https://api.resend.com/emails", {
-    method: "POST",
-    headers: { Authorization: `Bearer ${process.env.RESEND_API_KEY}`, "Content-Type": "application/json" },
-    body: JSON.stringify({
-      from: process.env.SIGNUP_FROM_EMAIL || "PlugWork <onboarding@resend.dev>",
-      to: [email],
-      reply_to: process.env.SIGNUP_NOTIFY_EMAIL || undefined,
-      subject: "Welcome to PlugWork — your account is ready",
-      text: `Hi ${first},\n\nWelcome to PlugWork. Your ${type} account is ready.\n\n${next}\n\nNever pay anyone to join PlugWork, and never send NIN, ID, selfie or bank details on WhatsApp or by email — only on plugwork.ng. WhatsApp is for support only.\n\nYou agreed to receive PlugWork updates and notifications at this email. To stop marketing emails, reply to this email or contact plugworkhq.ng@gmail.com.\n\nPlugWork — Get plugged. Get paid. Same day.\nhttps://plugwork.ng`,
-    }),
-  });
+  const worker = type === "worker";
+  await sendPlugWorkEmail({ to: email, replyTo: process.env.SIGNUP_NOTIFY_EMAIL || undefined,
+    subject: "Welcome to PlugWork — your account is ready",
+    preheader: "Work hourly. Get paid hourly. Across all 36 states + FCT.",
+    heading: `Welcome to PlugWork, ${first}`,
+    paragraphs: [`Your ${type} account is ready. Work hourly, get paid hourly — rate, hours, duties and estimated pay shown before you accept.`],
+    bullets: worker
+      ? ["Upload your NIN slip/card + selfie privately in the Verify section (website only, never WhatsApp)", "Add your payout bank account — the name must match your NIN", "We will email you shift offers and updates once verified"]
+      : ["Complete Business Verification on the website", "Post a shift any time — workers are dispatched only after approval", "We will email worker availability, booking confirmations and account alerts"],
+    cta: { label: worker ? "Verify and find shifts" : "Post a shift", url: "https://plugwork.ng" },
+    note: "You agreed to receive PlugWork updates and notifications at this email. To stop marketing emails, reply to this email or contact plugworkhq.ng@gmail.com." });
 }
 
 async function notifyOwner(type, data) {
-  if (!process.env.RESEND_API_KEY || !process.env.SIGNUP_NOTIFY_EMAIL) return;
-  const lines = Object.entries(data).map(([k, v]) => `${k}: ${v}`).join("\n");
-  await fetch("https://api.resend.com/emails", {
-    method: "POST",
-    headers: { Authorization: `Bearer ${process.env.RESEND_API_KEY}`, "Content-Type": "application/json" },
-    body: JSON.stringify({
-      from: process.env.SIGNUP_FROM_EMAIL || "PlugWork <onboarding@resend.dev>",
-      to: [process.env.SIGNUP_NOTIFY_EMAIL],
-      subject: `New PlugWork ${type} account: ${data.name}`,
-      text: `New ${type} account created on plugwork.ng\n\n${lines}`,
-    }),
-  });
+  if (!process.env.SIGNUP_NOTIFY_EMAIL) return;
+  const lines = Object.entries(data).map(([k, v]) => `${k}: ${v}`);
+  await sendPlugWorkEmail({ to: process.env.SIGNUP_NOTIFY_EMAIL,
+    subject: `New PlugWork ${type} account: ${data.name}`,
+    heading: `New ${type} account`, paragraphs: lines,
+    cta: { label: "Open PlugWork admin", url: "https://plugwork.ng/admin.html" } });
 }
 
 export default async function handler(req, res) {

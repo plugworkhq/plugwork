@@ -1,3 +1,4 @@
+import { sendPlugWorkEmail } from "./_email.js";
 // PlugWork NIN verification (Vercel serverless function).
 //
 // Workers upload a NIN slip/card photo + selfie ON THE WEBSITE ONLY.
@@ -130,21 +131,13 @@ function decodeImage(input, label) {
 }
 
 async function notifyOwner(account) {
-  if (!process.env.RESEND_API_KEY || !process.env.SIGNUP_NOTIFY_EMAIL) return;
-  await fetch("https://api.resend.com/emails", {
-    method: "POST",
-    headers: { Authorization: `Bearer ${process.env.RESEND_API_KEY}`, "Content-Type": "application/json" },
-    body: JSON.stringify({
-      from: process.env.SIGNUP_FROM_EMAIL || "PlugWork <onboarding@resend.dev>",
-      to: [process.env.SIGNUP_NOTIFY_EMAIL],
-      subject: `NIN verification waiting for review: ${account.name}`,
-      text:
-        `A worker uploaded NIN verification on plugwork.ng (website only).\n\n` +
-        `name: ${account.name}\nphone: ${account.phone}\nstatus: pending review\n\n` +
-        `Documents are NOT attached and never go on WhatsApp/email. ` +
-        `Review privately at https://plugwork.ng/admin.html`,
-    }),
-  });
+  if (!process.env.SIGNUP_NOTIFY_EMAIL) return;
+  await sendPlugWorkEmail({ to: process.env.SIGNUP_NOTIFY_EMAIL,
+    subject: `NIN verification waiting for review: ${account.name}`,
+    heading: "NIN verification waiting for review",
+    paragraphs: ["A worker uploaded NIN verification on plugwork.ng (website only).", `Name: ${account.name}`, `Phone: ${account.phone}`, "Status: pending review"],
+    cta: { label: "Review privately in admin", url: "https://plugwork.ng/admin.html" },
+    note: "Documents are NOT attached and never go on WhatsApp/email." });
 }
 
 export default async function handler(req, res) {
@@ -298,17 +291,13 @@ export default async function handler(req, res) {
     );
     // Owner alert: masked only, never the full account number.
     try {
-      if (process.env.RESEND_API_KEY && process.env.SIGNUP_NOTIFY_EMAIL) {
-        await fetch("https://api.resend.com/emails", {
-          method: "POST",
-          headers: { Authorization: `Bearer ${process.env.RESEND_API_KEY}`, "Content-Type": "application/json" },
-          body: JSON.stringify({
-            from: process.env.SIGNUP_FROM_EMAIL || "PlugWork <onboarding@resend.dev>",
-            to: [process.env.SIGNUP_NOTIFY_EMAIL],
-            subject: `Bank details waiting for check: ${account.name}`,
-            text: `Verified worker added payout bank on plugwork.ng.\n\nname: ${account.name}\nbank: ${bankName}\naccount: ****${accountNumber.slice(-4)}\n\nFull details only in private admin: https://plugwork.ng/admin.html — never WhatsApp.`,
-          }),
-        });
+      if (process.env.SIGNUP_NOTIFY_EMAIL) {
+        await sendPlugWorkEmail({ to: process.env.SIGNUP_NOTIFY_EMAIL,
+          subject: `Bank details waiting for check: ${account.name}`,
+          heading: "Bank details waiting for check",
+          paragraphs: ["A verified worker added a payout bank account on plugwork.ng.", `Name: ${account.name}`, `Bank: ${bankName}`, `Account: ****${accountNumber.slice(-4)}`],
+          cta: { label: "Check privately in admin", url: "https://plugwork.ng/admin.html" },
+          note: "Full details only in private admin — never WhatsApp." });
       }
     } catch {}
     return res.status(200).json({

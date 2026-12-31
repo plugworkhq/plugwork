@@ -1,3 +1,4 @@
+import { sendPlugWorkEmail } from "./_email.js";
 // PlugWork business trust + worker safety (Vercel serverless).
 //
 // Businesses/hosts/households verify ON THE WEBSITE ONLY before workers
@@ -120,15 +121,10 @@ function decodeImage(input, label, required = true) {
   return { mime, buf, sha256: createHash("sha256").update(buf).digest("hex") };
 }
 async function notify(subject, text) {
-  if (!process.env.RESEND_API_KEY || !process.env.SIGNUP_NOTIFY_EMAIL) return;
-  await fetch("https://api.resend.com/emails", {
-    method: "POST",
-    headers: { Authorization: `Bearer ${process.env.RESEND_API_KEY}`, "Content-Type": "application/json" },
-    body: JSON.stringify({
-      from: process.env.SIGNUP_FROM_EMAIL || "PlugWork <onboarding@resend.dev>",
-      to: [process.env.SIGNUP_NOTIFY_EMAIL], subject, text,
-    }),
-  });
+  if (!process.env.SIGNUP_NOTIFY_EMAIL) return;
+  await sendPlugWorkEmail({ to: process.env.SIGNUP_NOTIFY_EMAIL, subject,
+    heading: subject, paragraphs: String(text).split("\n").filter(Boolean),
+    cta: { label: "Open PlugWork admin", url: "https://plugwork.ng/admin.html" } });
 }
 const PUBLIC_BIZ = `id,business_type,legal_name,trading_name,cac_number,contact_name,contact_role,id_type,
   workplace_address,state,city,supervisor_name,supervisor_phone,status,risk_level,checks,

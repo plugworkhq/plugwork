@@ -1,3 +1,4 @@
+import { sendPlugWorkEmail } from "./_email.js";
 // PlugWork live-support escalation (Vercel serverless function).
 // Instant FAQ answers happen in support-widget.js. This endpoint is only
 // for "talk to a person": it stores the ticket in Turso (support_tickets)
@@ -36,22 +37,26 @@ async function turso(sql, args) {
 }
 
 async function notifyOwner(ticket) {
-  if (!process.env.RESEND_API_KEY || !process.env.SIGNUP_NOTIFY_EMAIL) return false;
-  const res = await fetch("https://api.resend.com/emails", {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${process.env.RESEND_API_KEY}`,
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify({
-      from: process.env.SIGNUP_FROM_EMAIL || "PlugWork <onboarding@resend.dev>",
-      to: [process.env.SIGNUP_NOTIFY_EMAIL],
-      reply_to: /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(ticket.contact) ? ticket.contact : undefined,
-      subject: `PlugWork support (${ticket.topic}): ${ticket.name}`,
-      text: `New live-support escalation from plugwork.ng${ticket.page}\n\nName: ${ticket.name}\nReply to: ${ticket.contact}\nTopic: ${ticket.topic}\n\n${ticket.message}\n\nReminder: never ask for NIN, ID, selfie or bank details by email/WhatsApp — verification happens only on the website.`,
-    }),
-  });
-  return res.ok;
+  if (!process.env.SIGNUP_NOTIFY_EMAIL) return false;
+  const isEmail = /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(ticket.contact);
+  const sent = await sendPlugWorkEmail({ to: process.env.SIGNUP_NOTIFY_EMAIL,
+    replyTo: isEmail ? ticket.contact : undefined,
+    subject: `PlugWork support (${ticket.topic}): ${ticket.name}`,
+    preheader: `New live-support escalation from ${ticket.name}`,
+    heading: "New live-support escalation",
+    paragraphs: [`From plugwork.ng${ticket.page}`, `Name: ${ticket.name}`, `Reply to: ${ticket.contact}`, `Topic: ${ticket.topic}`, ticket.message],
+    note: "Reply with the professional PlugWork template. Never ask for NIN, ID, selfie or bank details by email/WhatsApp — verification happens only on the website." });
+  if (isEmail) {
+    try { await sendPlugWorkEmail({ to: ticket.contact,
+      replyTo: process.env.SIGNUP_NOTIFY_EMAIL,
+      subject: "We received your message — PlugWork Support",
+      preheader: "PlugWork Support has your message and will reply by email.",
+      heading: `Thank you, ${ticket.name.split(" ")[0] || "there"}`,
+      paragraphs: ["Thank you for contacting PlugWork Support. We have received your message and a member of our team will reply to this email.", `Your topic: ${ticket.topic}`, "While you wait, you can browse shifts, verify your account and manage everything on our website."],
+      cta: { label: "Go to plugwork.ng", url: "https://plugwork.ng" },
+      note: "Never send NIN, ID, selfie or bank details by email or WhatsApp — verification happens only on plugwork.ng." }); } catch {}
+  }
+  return sent;
 }
 
 import { guard } from "./_security.js";
