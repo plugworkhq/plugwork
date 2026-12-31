@@ -1,7 +1,7 @@
 // PlugWork password accounts (Vercel serverless function).
 //
 // POST { mode:"register", account_type:"worker"|"business", name, city (state),
-//        phone, email?, password }  -> creates account, sets session cookie
+//        phone, email, password, email_updates_consent }  -> creates account, sets session cookie
 // POST { mode:"login", identifier (phone or email), password }
 // POST { mode:"logout" }            -> clears session
 // POST { mode:"update_profile", name, city (state), email } (signed in)
@@ -150,6 +150,25 @@ async function sendResetEmail(email, token) {
   return res.ok;
 }
 
+async function welcomeEmail(type, name, email) {
+  if (!process.env.RESEND_API_KEY || !email) return;
+  const first = String(name || "").split(" ")[0] || "there";
+  const next = type === "worker"
+    ? "Next: upload your NIN slip/card + selfie privately in the Verify section at https://plugwork.ng (website only, never WhatsApp). Once verified, we will email you shift offers and updates."
+    : "We will email you worker availability, booking confirmations and account alerts. Post a shift any time at https://plugwork.ng.";
+  await fetch("https://api.resend.com/emails", {
+    method: "POST",
+    headers: { Authorization: `Bearer ${process.env.RESEND_API_KEY}`, "Content-Type": "application/json" },
+    body: JSON.stringify({
+      from: process.env.SIGNUP_FROM_EMAIL || "PlugWork <onboarding@resend.dev>",
+      to: [email],
+      reply_to: process.env.SIGNUP_NOTIFY_EMAIL || undefined,
+      subject: "Welcome to PlugWork — your account is ready",
+      text: `Hi ${first},\n\nWelcome to PlugWork. Your ${type} account is ready.\n\n${next}\n\nNever pay anyone to join PlugWork, and never send NIN, ID, selfie or bank details on WhatsApp or by email — only on plugwork.ng. WhatsApp is for support only.\n\nYou agreed to receive PlugWork updates and notifications at this email. To stop marketing emails, reply to this email or contact plugworkhq.ng@gmail.com.\n\nPlugWork — Get plugged. Get paid. Same day.\nhttps://plugwork.ng`,
+    }),
+  });
+}
+
 async function notifyOwner(type, data) {
   if (!process.env.RESEND_API_KEY || !process.env.SIGNUP_NOTIFY_EMAIL) return;
   const lines = Object.entries(data).map(([k, v]) => `${k}: ${v}`).join("\n");
@@ -210,7 +229,8 @@ export default async function handler(req, res) {
     if (!name) return res.status(400).json({ ok: false, error: "Enter your name" });
     if (city !== "Nigeria" && !NIGERIA_STATES.includes(city)) return res.status(400).json({ ok: false, error: "Choose your state (all 36 states + FCT)" });
     if (phone.length < 10 || phone.length > 15) return res.status(400).json({ ok: false, error: "Enter a valid phone number" });
-    if (email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return res.status(400).json({ ok: false, error: "Enter a valid email or leave it blank" });
+    if (!email || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return res.status(400).json({ ok: false, error: "Enter a valid email address for updates and notifications" });
+    if (req.body?.email_updates_consent !== true && req.body?.email_updates_consent !== "yes") return res.status(400).json({ ok: false, error: "Tick the email box so we can send you PlugWork updates and notifications" });
     if (password.length < 8) return res.status(400).json({ ok: false, error: "Password must be at least 8 characters" });
     if (req.body?.policies_accepted !== true) return res.status(400).json({ ok: false, error: "Tick the agreement box to accept PlugWork policies" });
 
@@ -236,11 +256,12 @@ export default async function handler(req, res) {
       );
       await turso("INSERT INTO signups (type, data, created_at) VALUES (?, ?, ?)", [
         type,
-        JSON.stringify({ name, city, phone, email, auth: "password", policy_version: "2026-12-31", policies_accepted_at: now }),
+        JSON.stringify({ name, city, phone, email, email_updates_consent: true, email_updates_consent_at: now, auth: "password", policy_version: "2026-12-31", policies_accepted_at: now }),
         now,
       ]);
     } catch {}
-    try { await notifyOwner(type, { name, city, phone, email: email || "(none)" }); } catch {}
+    try { await notifyOwner(type, { name, city, phone, email, email_updates_consent: "yes" }); } catch {}
+    try { await welcomeEmail(type, name, email); } catch {}
     await startSession(res, rows[0].id);
     return res.status(200).json({ ok: true, user: publicUser(rows[0]) });
   }
@@ -254,7 +275,7 @@ export default async function handler(req, res) {
     const email = normEmail(req.body?.email);
     if (!name) return res.status(400).json({ ok: false, error: "Enter your name" });
     if (!NIGERIA_STATES.includes(city)) return res.status(400).json({ ok: false, error: "Choose your state (all 36 states + FCT)" });
-    if (email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return res.status(400).json({ ok: false, error: "Enter a valid email or leave it blank" });
+    if (!email || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return res.status(400).json({ ok: false, error: "Enter a valid email address for updates and notifications" });
     if (email) {
       const clash = await turso("SELECT id FROM accounts WHERE email = ? AND id != ?", [email, account.id]);
       if (clash.length) return res.status(409).json({ ok: false, error: "That email is used by another account." });

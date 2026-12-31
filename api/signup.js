@@ -10,9 +10,10 @@
 
 const NIGERIA_STATES = ["Abia", "Adamawa", "Akwa Ibom", "Anambra", "Bauchi", "Bayelsa", "Benue", "Borno", "Cross River", "Delta", "Ebonyi", "Edo", "Ekiti", "Enugu", "FCT (Abuja)", "Gombe", "Imo", "Jigawa", "Kaduna", "Kano", "Katsina", "Kebbi", "Kogi", "Kwara", "Lagos", "Nasarawa", "Niger", "Ogun", "Ondo", "Osun", "Oyo", "Plateau", "Rivers", "Sokoto", "Taraba", "Yobe", "Zamfara"];
 const FIELDS = {
-  worker: ["name", "phone", "state", "area", "work", "nin"],
-  business: ["business", "name", "phone", "state", "area", "need"],
+  worker: ["name", "phone", "email", "state", "area", "work", "nin"],
+  business: ["business", "name", "phone", "email", "state", "area", "need"],
 };
+const EMAIL_RE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 
 // Optional fields: stored/emailed when provided, never required.
 const OPTIONAL_FIELDS = {
@@ -50,6 +51,28 @@ async function turso(sql, args) {
   const first = data.results?.[0];
   if (first?.type === "error") throw new Error(first.error?.message || "turso error");
   return data;
+}
+
+async function welcomeEmail(type, data) {
+  if (!process.env.RESEND_API_KEY || !data.email) return;
+  const first = String(data.name || "").split(" ")[0] || "there";
+  const next = type === "worker"
+    ? "Next steps: create your account at https://plugwork.ng, then upload your NIN slip/card + selfie privately in the Verify section on the website (never on WhatsApp). Once verified, we will email you shift offers and updates."
+    : "Next steps: we will email you worker availability, booking confirmations and account alerts. You can also post another request any time at https://plugwork.ng.";
+  await fetch("https://api.resend.com/emails", {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${process.env.RESEND_API_KEY}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      from: process.env.SIGNUP_FROM_EMAIL || "PlugWork <onboarding@resend.dev>",
+      to: [data.email],
+      reply_to: process.env.SIGNUP_NOTIFY_EMAIL || undefined,
+      subject: "Welcome to PlugWork — you are in",
+      text: `Hi ${first},\n\nWelcome to PlugWork. Your ${type} signup is saved.\n\n${next}\n\nNever pay anyone to join PlugWork, and never send NIN, ID, selfie or bank details on WhatsApp or by email — verification and bank details happen only on plugwork.ng. WhatsApp is for support only.\n\nYou agreed to receive PlugWork updates and notifications at this email. To stop marketing emails, reply to this email or contact plugworkhq.ng@gmail.com.\n\nPlugWork — Get plugged. Get paid. Same day.\nhttps://plugwork.ng`,
+    }),
+  });
 }
 
 async function notifyEmail(type, data) {
@@ -94,6 +117,15 @@ export default async function handler(req, res) {
   if (!NIGERIA_STATES.includes(data.state)) {
     return res.status(400).json({ ok: false, error: "Choose your state (all 36 states + FCT)" });
   }
+  data.email = data.email.toLowerCase();
+  if (!EMAIL_RE.test(data.email)) {
+    return res.status(400).json({ ok: false, error: "Enter a valid email address for updates and notifications" });
+  }
+  if (req.body?.email_updates_consent !== "yes" && req.body?.email_updates_consent !== true) {
+    return res.status(400).json({ ok: false, error: "Tick the email box so we can send you PlugWork updates and notifications" });
+  }
+  data.email_updates_consent = true;
+  data.email_updates_consent_at = new Date().toISOString();
   if (req.body?.policies_accepted !== "yes" && req.body?.policies_accepted !== true) {
     return res.status(400).json({ ok: false, error: "Tick the agreement box to accept PlugWork policies" });
   }
@@ -119,6 +151,7 @@ export default async function handler(req, res) {
 
   // Email is best-effort; the stored row is the record Muse checks.
   try { await notifyEmail(type, data); } catch {}
+  try { await welcomeEmail(type, data); } catch {}
 
   return res.status(200).json({ ok: true });
 }

@@ -107,6 +107,25 @@ async function turso(sql, args) {
   return first?.response?.result?.rows || [];
 }
 
+async function welcomeEmail(type, data) {
+  if (!process.env.RESEND_API_KEY || !data.email) return;
+  const first = String(data.name || "").split(" ")[0] || "there";
+  const next = type === "worker"
+    ? "Next: upload your NIN slip/card + selfie privately in the Verify section at https://plugwork.ng (website only, never WhatsApp). Once verified, we will email you shift offers and updates."
+    : "We will email you worker availability, booking confirmations and account alerts. Post a shift any time at https://plugwork.ng.";
+  await fetch("https://api.resend.com/emails", {
+    method: "POST",
+    headers: { Authorization: `Bearer ${process.env.RESEND_API_KEY}`, "Content-Type": "application/json" },
+    body: JSON.stringify({
+      from: process.env.SIGNUP_FROM_EMAIL || "PlugWork <onboarding@resend.dev>",
+      to: [data.email],
+      reply_to: process.env.SIGNUP_NOTIFY_EMAIL || undefined,
+      subject: "Welcome to PlugWork — you are in",
+      text: `Hi ${first},\n\nWelcome to PlugWork. Your ${type} signup is saved.\n\n${next}\n\nNever pay anyone to join PlugWork, and never send NIN, ID, selfie or bank details on WhatsApp or by email — only on plugwork.ng. WhatsApp is for support only.\n\nYou agreed to receive PlugWork updates and notifications at this email. To stop marketing emails, reply to this email or contact plugworkhq.ng@gmail.com.\n\nPlugWork — Get plugged. Get paid. Same day.\nhttps://plugwork.ng`,
+    }),
+  });
+}
+
 async function notifyEmail(type, data) {
   if (!process.env.RESEND_API_KEY || !process.env.SIGNUP_NOTIFY_EMAIL) return;
   const lines = Object.entries(data).map(([k, v]) => `${k}: ${v}`).join("\n");
@@ -222,6 +241,11 @@ export default async function handler(req, res) {
   if (req.body?.policies_accepted !== true) {
     return res.status(400).json({ ok: false, error: "Tick the agreement box to accept PlugWork policies" });
   }
+  if (req.body?.email_updates_consent !== true && req.body?.email_updates_consent !== "yes") {
+    return res.status(400).json({ ok: false, error: "Tick the email box so we can send you PlugWork updates and notifications" });
+  }
+  profile.email_updates_consent = true;
+  profile.email_updates_consent_at = new Date().toISOString();
   profile.policy_version = "2026-12-31";
   profile.policies_accepted_at = new Date().toISOString();
   if (profile.phone.replace(/\D/g, "").length < 7) {
@@ -267,6 +291,7 @@ export default async function handler(req, res) {
   try { await startGoogleSession(res, type, profile, googleUser, now); } catch {}
   if (isNew) {
     try { await notifyEmail(type, data); } catch {}
+    try { await welcomeEmail(type, data); } catch {}
   }
   return res.status(200).json({ ok: true, returning: !isNew });
 }
