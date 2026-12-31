@@ -11,14 +11,14 @@
 const NIGERIA_STATES = ["Abia", "Adamawa", "Akwa Ibom", "Anambra", "Bauchi", "Bayelsa", "Benue", "Borno", "Cross River", "Delta", "Ebonyi", "Edo", "Ekiti", "Enugu", "FCT (Abuja)", "Gombe", "Imo", "Jigawa", "Kaduna", "Kano", "Katsina", "Kebbi", "Kogi", "Kwara", "Lagos", "Nasarawa", "Niger", "Ogun", "Ondo", "Osun", "Oyo", "Plateau", "Rivers", "Sokoto", "Taraba", "Yobe", "Zamfara"];
 const FIELDS = {
   worker: ["name", "phone", "email", "state", "area", "work", "nin"],
-  business: ["business", "name", "phone", "email", "state", "area", "need"],
+  business: ["business", "name", "phone", "email", "state", "area", "need", "workplace_address", "supervisor_phone"],
 };
 const EMAIL_RE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 
 // Optional fields: stored/emailed when provided, never required.
 const OPTIONAL_FIELDS = {
   worker: ["referred_by", "availability"],
-  business: ["shift_date", "headcount", "budget"],
+  business: ["shift_date", "headcount", "budget", "hazards"],
 };
 
 function clean(v) {
@@ -58,7 +58,7 @@ async function welcomeEmail(type, data) {
   const first = String(data.name || "").split(" ")[0] || "there";
   const next = type === "worker"
     ? "Next steps: create your account at https://plugwork.ng, then upload your NIN slip/card + selfie privately in the Verify section on the website (never on WhatsApp). Once verified, we will email you shift offers and updates."
-    : "Next steps: we will email you worker availability, booking confirmations and account alerts. You can also post another request any time at https://plugwork.ng.";
+    : "Next steps: create a business account at https://plugwork.ng and complete Business Verification (responsible-person ID + selfie, CAC certificate/RC-BN for registered businesses or address proof for hosts/households, exact workplace and supervisor). Workers are dispatched only after approval. We will email booking and account alerts.";
   await fetch("https://api.resend.com/emails", {
     method: "POST",
     headers: {
@@ -131,6 +131,16 @@ export default async function handler(req, res) {
   }
   data.policy_version = "2026-12-31";
   data.policies_accepted_at = new Date().toISOString();
+  if (type === "business") {
+    if (req.body?.safety_confirmed !== "yes" && req.body?.safety_confirmed !== true) {
+      return res.status(400).json({ ok: false, error: "Confirm the safe-workplace duties before booking" });
+    }
+    data.safety_confirmed = true;
+    data.business_verification_status = "not_submitted";
+    if (data.supervisor_phone.replace(/\D/g, "").length < 7) {
+      return res.status(400).json({ ok: false, error: "Enter a valid supervisor phone number" });
+    }
+  }
   if (data.phone.replace(/\D/g, "").length < 7) {
     return res.status(400).json({ ok: false, error: "Enter a valid phone number" });
   }
