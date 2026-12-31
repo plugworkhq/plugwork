@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>PlugWork Admin — NIN Review</title>
+<style>
+*{box-sizing:border-box}body{font-family:system-ui;margin:0;background:#04120a;color:#fff}
+main{max-width:900px;margin:auto;padding:24px 16px 60px}
+.card{background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.16);border-radius:18px;padding:18px;margin:14px 0}
+input,button,select{width:100%;padding:13px;margin:6px 0;border-radius:12px;border:0;font-size:16px}
+button{background:#22c55e;font-weight:900;cursor:pointer}
+button.ghost{background:#f1f5f9;color:#0f172a}button.danger{background:#fca5a5;color:#450a0a}
+.pill{display:inline-block;padding:3px 10px;border-radius:999px;font-weight:800;font-size:13px;background:#fef3c7;color:#92400e}
+.pill.approved{background:#d1fae5;color:#065f46}.pill.rejected,.pill.needs_resubmit{background:#fee2e2;color:#991b1b}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px}
+img.doc{width:100%;border-radius:14px;background:#000;min-height:160px;object-fit:contain}
+small{opacity:.8}
+</style></head><body><main>
+<h1>PlugWork — NIN review</h1>
+<p>Private admin only. Documents were uploaded on the website — never WhatsApp, never email. Check: name on NIN slip/card matches account + bank name, face matches selfie, photo is clear and not a screenshot of someone else's document.</p>
+<div class="card">
+<label>Admin token<input id="token" type="password" autocomplete="off" placeholder="ADMIN_REVIEW_TOKEN"></label>
+<button id="load">Load submissions</button>
+<p id="msg"></p>
+</div>
+<div id="list"></div>
+<script>
+var tokenEl=document.getElementById('token'),msg=document.getElementById('msg'),list=document.getElementById('list');
+tokenEl.value=sessionStorage.getItem('pw_admin')||'';
+function tok(){return tokenEl.value.trim();}
+async function api(path,opts){opts=opts||{};opts.headers=Object.assign({'x-admin-token':tok()},opts.headers||{});
+ var r=await fetch(path,opts);return r;}
+async function load(){
+ sessionStorage.setItem('pw_admin',tok());
+ msg.textContent='Loading…';list.innerHTML='';
+ var r=await api('/api/verify?admin=list');var j=await r.json().catch(function(){return{};});
+ if(!r.ok||!j.ok){msg.textContent=j.error||'Could not load.';return;}
+ msg.textContent=j.submissions.length+' submission(s). Pending first.';
+ list.innerHTML=j.submissions.map(function(s){
+  return '<div class="card" data-id="'+s.id+'"><b></b> <span class="pill '+s.status+'">'+s.status+'</span>'+
+  '<br><small>Phone: '+s.phone+' · Submitted: '+(s.submitted_at||'')+'</small>'+
+  (s.review_note?'<br><small>Note: <span class="note"></span></small>':'')+
+  '<div class="grid"><div><p>NIN slip/card</p><img class="doc" data-kind="nin" alt="NIN document"></div>'+
+  '<div><p>Selfie</p><img class="doc" data-kind="selfie" alt="Selfie"></div></div>'+
+  (s.bank_id?'<div class="card" style="background:rgba(250,204,21,.12)"><b>Payout bank (private)</b><br><span class="bank-line"></span><br><small>Status: '+s.bank_status+' — account name must match NIN document above.</small><div class="grid"><button data-bank="approved">Approve bank</button><button class="danger" data-bank="rejected">Reject bank</button></div></div>':'<p><small>No bank details yet (unlocks after NIN approval).</small></p>')+
+  '<input class="review-note" placeholder="Note for worker (optional, e.g. photo too dark — re-upload)">'+
+  '<div class="grid"><button data-act="approved">Approve</button>'+
+  '<button class="ghost" data-act="needs_resubmit">Ask re-upload</button>'+
+  '<button class="danger" data-act="rejected">Reject</button></div></div>';
+ }).join('')||'<div class="card">No submissions yet.</div>';
+ // Fill names/notes as text (never HTML), then load private images.
+ j.submissions.forEach(function(s,i){
+  var card=list.children[i];if(!card)return;
+  card.querySelector('b').textContent=s.name||'Worker';
+  var n=card.querySelector('.note');if(n)n.textContent=s.review_note||'';
+  var bl=card.querySelector('.bank-line');
+  if(bl)bl.textContent=s.bank_name+' · '+s.account_number+' · '+s.account_name;
+  card.querySelectorAll('button[data-bank]').forEach(function(b){
+   b.onclick=async function(){b.disabled=true;
+    var r=await api('/api/verify',{method:'POST',headers:{'Content-Type':'application/json'},
+     body:JSON.stringify({mode:'bank_review',id:s.bank_id,status:b.dataset.bank})});
+    var j2=await r.json().catch(function(){return{};});
+    if(!r.ok||!j2.ok){msg.textContent=j2.error||'Bank review failed.';b.disabled=false;return;}
+    msg.textContent='Bank saved: '+s.name+' → '+j2.status;load();};
+  });
+  card.querySelectorAll('img.doc').forEach(async function(img){
+   var r=await api('/api/verify?admin=image&id='+s.id+'&kind='+img.dataset.kind);
+   if(r.ok){img.src=URL.createObjectURL(await r.blob());}else{img.alt='Could not load image';}
+  });
+  card.querySelectorAll('button[data-act]').forEach(function(b){
+   b.onclick=async function(){
+    b.disabled=true;
+    var r=await api('/api/verify',{method:'POST',headers:{'Content-Type':'application/json'},
+     body:JSON.stringify({mode:'review',id:s.id,status:b.dataset.act,note:card.querySelector('.review-note').value})});
+    var j2=await r.json().catch(function(){return{};});
+    if(!r.ok||!j2.ok){msg.textContent=j2.error||'Review failed.';b.disabled=false;return;}
+    msg.textContent='Saved: '+s.name+' → '+j2.status;load();
+   };
+  });
+ });
+}
+document.getElementById('load').onclick=load;
+if(tokenEl.value)load();
+</script></main></body></html>
