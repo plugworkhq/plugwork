@@ -5,11 +5,11 @@ const SHELL = [
   "/index.html",
   "/manifest.webmanifest",
   "/support-widget.js",
-  "/icons/icon-192.png",
-  "/icons/icon-512.png",
-  "/icons/icon-maskable-192.png",
-  "/icons/icon-maskable-512.png",
-  "/icons/apple-touch-icon.png"
+  "/plugwork-app-icon-rounded-1024.png",
+  "/plugwork-app-icon-rounded-1024.png",
+  "/plugwork-app-icon-rounded-1024.png",
+  "/plugwork-app-icon-rounded-1024.png",
+  "/plugwork-app-icon-rounded-1024.png"
 ];
 
 self.addEventListener("install", (event) => {
