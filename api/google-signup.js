@@ -6,7 +6,7 @@
 //   2. Browser POSTs { mode:"verify", credential } here. We verify the
 //      JWT signature against Google's JWKS and check aud/iss/exp/
 //      email_verified. We return only name/email/picture for prefill.
-//   3. Visitor completes their PlugWork profile (phone, area, job, NIN…).
+//   3. Visitor completes their PlugWork profile (phone, state, city/area, job, NIN…).
 //      Browser POSTs { mode:"complete", credential, account_type, profile }.
 //      We re-verify the token, upsert into Turso `google_users`
 //      (keyed by Google `sub`, so repeat signups update, never duplicate),
@@ -151,7 +151,7 @@ async function startGoogleSession(res, type, profile, googleUser, now) {
     if (phoneOwner) return; // phone belongs to another account; skip session
     await turso(
       "INSERT INTO accounts (account_type, name, city, phone, email, password_hash, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
-      [type, profile.name, profile.area || "Lagos", phone, email, "google", now]
+      [type, profile.name, profile.state || profile.area || "Nigeria", phone, email, "google", now]
     );
     accountId = cell(await turso("SELECT id FROM accounts WHERE email = ?", [email]), 0);
   }
@@ -168,9 +168,10 @@ async function startGoogleSession(res, type, profile, googleUser, now) {
   );
 }
 
+const NIGERIA_STATES = ["Abia", "Adamawa", "Akwa Ibom", "Anambra", "Bauchi", "Bayelsa", "Benue", "Borno", "Cross River", "Delta", "Ebonyi", "Edo", "Ekiti", "Enugu", "FCT (Abuja)", "Gombe", "Imo", "Jigawa", "Kaduna", "Kano", "Katsina", "Kebbi", "Kogi", "Kwara", "Lagos", "Nasarawa", "Niger", "Ogun", "Ondo", "Osun", "Oyo", "Plateau", "Rivers", "Sokoto", "Taraba", "Yobe", "Zamfara"];
 const PROFILE_FIELDS = {
-  worker: ["name", "phone", "area", "work", "nin"],
-  business: ["business", "name", "phone", "need"],
+  worker: ["name", "phone", "state", "area", "work", "nin"],
+  business: ["business", "name", "phone", "state", "area", "need"],
 };
 
 export default async function handler(req, res) {
@@ -215,6 +216,9 @@ export default async function handler(req, res) {
   }
   const referredBy = clean(req.body?.profile?.referred_by, 80);
   if (type === "worker" && referredBy) profile.referred_by = referredBy;
+  if (!NIGERIA_STATES.includes(profile.state)) {
+    return res.status(400).json({ ok: false, error: "Choose your state (all 36 states + FCT)" });
+  }
   if (profile.phone.replace(/\D/g, "").length < 7) {
     return res.status(400).json({ ok: false, error: "Enter a valid phone number" });
   }

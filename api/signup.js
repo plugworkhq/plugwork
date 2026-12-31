@@ -8,15 +8,16 @@
 // Optional:
 //   RESEND_API_KEY + SIGNUP_NOTIFY_EMAIL (+ SIGNUP_FROM_EMAIL)
 
+const NIGERIA_STATES = ["Abia", "Adamawa", "Akwa Ibom", "Anambra", "Bauchi", "Bayelsa", "Benue", "Borno", "Cross River", "Delta", "Ebonyi", "Edo", "Ekiti", "Enugu", "FCT (Abuja)", "Gombe", "Imo", "Jigawa", "Kaduna", "Kano", "Katsina", "Kebbi", "Kogi", "Kwara", "Lagos", "Nasarawa", "Niger", "Ogun", "Ondo", "Osun", "Oyo", "Plateau", "Rivers", "Sokoto", "Taraba", "Yobe", "Zamfara"];
 const FIELDS = {
-  worker: ["name", "phone", "area", "work", "nin"],
-  business: ["business", "name", "phone", "need"],
+  worker: ["name", "phone", "state", "area", "work", "nin"],
+  business: ["business", "name", "phone", "state", "area", "need"],
 };
 
 // Optional fields: stored/emailed when provided, never required.
 const OPTIONAL_FIELDS = {
-  worker: ["referred_by"],
-  business: [],
+  worker: ["referred_by", "availability"],
+  business: ["shift_date", "headcount", "budget"],
 };
 
 function clean(v) {
@@ -78,6 +79,8 @@ export default async function handler(req, res) {
 
   const type = req.body?.type;
   if (!FIELDS[type]) return res.status(400).json({ ok: false, error: "Unknown signup type" });
+  // Honeypot: real visitors never fill the hidden "website" field.
+  if (clean(req.body?.website)) return res.status(200).json({ ok: true });
 
   const data = {};
   for (const f of FIELDS[type]) {
@@ -87,6 +90,9 @@ export default async function handler(req, res) {
   for (const f of OPTIONAL_FIELDS[type] || []) {
     const v = clean(req.body?.[f]).slice(0, 80);
     if (v) data[f] = v;
+  }
+  if (!NIGERIA_STATES.includes(data.state)) {
+    return res.status(400).json({ ok: false, error: "Choose your state (all 36 states + FCT)" });
   }
   if (data.phone.replace(/\D/g, "").length < 7) {
     return res.status(400).json({ ok: false, error: "Enter a valid phone number" });

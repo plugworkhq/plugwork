@@ -1,9 +1,11 @@
 // PlugWork password accounts (Vercel serverless function).
 //
-// POST { mode:"register", account_type:"worker"|"business", name, city,
+// POST { mode:"register", account_type:"worker"|"business", name, city (state),
 //        phone, email?, password }  -> creates account, sets session cookie
 // POST { mode:"login", identifier (phone or email), password }
 // POST { mode:"logout" }            -> clears session
+// POST { mode:"update_profile", name, city (state), email } (signed in)
+// POST { mode:"request_reset", email } / { mode:"reset_password", token, password }
 // GET                               -> { ok, user|null } from session cookie
 //
 // Security: passwords are NEVER stored or logged in plain text. They are
@@ -89,6 +91,11 @@ async function ensureTables() {
        token_hash TEXT PRIMARY KEY, account_id INTEGER, expires_at TEXT)`,
     []
   );
+  await turso(
+    `CREATE TABLE IF NOT EXISTS password_resets (
+       token_hash TEXT PRIMARY KEY, account_id INTEGER, expires_at TEXT)`,
+    []
+  );
 }
 
 function sessionCookie(token, maxAgeSeconds) {
@@ -111,6 +118,36 @@ function publicUser(row) {
   return row
     ? { id: row.id, account_type: row.account_type, name: row.name, city: row.city, phone: row.phone, email: row.email || null }
     : null;
+}
+
+const NIGERIA_STATES = ["Abia", "Adamawa", "Akwa Ibom", "Anambra", "Bauchi", "Bayelsa", "Benue", "Borno", "Cross River", "Delta", "Ebonyi", "Edo", "Ekiti", "Enugu", "FCT (Abuja)", "Gombe", "Imo", "Jigawa", "Kaduna", "Kano", "Katsina", "Kebbi", "Kogi", "Kwara", "Lagos", "Nasarawa", "Niger", "Ogun", "Ondo", "Osun", "Oyo", "Plateau", "Rivers", "Sokoto", "Taraba", "Yobe", "Zamfara"];
+
+async function sessionAccount(req) {
+  const token = cookieToken(req);
+  if (!token) return null;
+  const tokenHash = createHash("sha256").update(token).digest("hex");
+  const rows = await turso(
+    `SELECT a.* FROM sessions s JOIN accounts a ON a.id = s.account_id
+     WHERE s.token_hash = ? AND s.expires_at > ?`,
+    [tokenHash, new Date().toISOString()]
+  );
+  return rows[0] || null;
+}
+
+async function sendResetEmail(email, token) {
+  if (!process.env.RESEND_API_KEY) return false;
+  const link = `https://plugwork.ng/?reset=${encodeURIComponent(token)}#account`;
+  const res = await fetch("https://api.resend.com/emails", {
+    method: "POST",
+    headers: { Authorization: `Bearer ${process.env.RESEND_API_KEY}`, "Content-Type": "application/json" },
+    body: JSON.stringify({
+      from: process.env.SIGNUP_FROM_EMAIL || "PlugWork <onboarding@resend.dev>",
+      to: [email],
+      subject: "Reset your PlugWork password",
+      text: `Reset your PlugWork password (link expires in 1 hour):\n\n${link}\n\nIf you did not ask for this, ignore this email.`,
+    }),
+  });
+  return res.ok;
 }
 
 async function notifyOwner(type, data) {
@@ -166,11 +203,12 @@ export default async function handler(req, res) {
   if (mode === "register") {
     const type = req.body?.account_type === "business" ? "business" : "worker";
     const name = clean(req.body?.name, 200);
-    const city = clean(req.body?.city, 100) || "Lagos";
+    const city = clean(req.body?.city, 100) || "Nigeria";
     const phone = normPhone(req.body?.phone);
     const email = normEmail(req.body?.email);
     const password = String(req.body?.password || "");
     if (!name) return res.status(400).json({ ok: false, error: "Enter your name" });
+    if (city !== "Nigeria" && !NIGERIA_STATES.includes(city)) return res.status(400).json({ ok: false, error: "Choose your state (all 36 states + FCT)" });
     if (phone.length < 10 || phone.length > 15) return res.status(400).json({ ok: false, error: "Enter a valid phone number" });
     if (email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return res.status(400).json({ ok: false, error: "Enter a valid email or leave it blank" });
     if (password.length < 8) return res.status(400).json({ ok: false, error: "Password must be at least 8 characters" });
@@ -204,6 +242,62 @@ export default async function handler(req, res) {
     try { await notifyOwner(type, { name, city, phone, email: email || "(none)" }); } catch {}
     await startSession(res, rows[0].id);
     return res.status(200).json({ ok: true, user: publicUser(rows[0]) });
+  }
+
+
+  if (mode === "update_profile") {
+    const account = await sessionAccount(req);
+    if (!account) return res.status(401).json({ ok: false, error: "Sign in first." });
+    const name = clean(req.body?.name, 200);
+    const city = clean(req.body?.city, 100);
+    const email = normEmail(req.body?.email);
+    if (!name) return res.status(400).json({ ok: false, error: "Enter your name" });
+    if (!NIGERIA_STATES.includes(city)) return res.status(400).json({ ok: false, error: "Choose your state (all 36 states + FCT)" });
+    if (email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return res.status(400).json({ ok: false, error: "Enter a valid email or leave it blank" });
+    if (email) {
+      const clash = await turso("SELECT id FROM accounts WHERE email = ? AND id != ?", [email, account.id]);
+      if (clash.length) return res.status(409).json({ ok: false, error: "That email is used by another account." });
+    }
+    await turso("UPDATE accounts SET name = ?, city = ?, email = ? WHERE id = ?", [name, city, email, account.id]);
+    const rows = await turso("SELECT * FROM accounts WHERE id = ?", [account.id]);
+    return res.status(200).json({ ok: true, user: publicUser(rows[0]) });
+  }
+
+  if (mode === "request_reset") {
+    const email = normEmail(req.body?.email);
+    // Same response either way — never reveal whether an account exists.
+    if (email && /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) {
+      const rows = await turso("SELECT * FROM accounts WHERE email = ?", [email]);
+      const account = rows[0];
+      if (account && account.password_hash !== "google") {
+        const token = randomBytes(32).toString("base64url");
+        const tokenHash = createHash("sha256").update(token).digest("hex");
+        await turso("DELETE FROM password_resets WHERE account_id = ?", [account.id]);
+        await turso("INSERT INTO password_resets (token_hash, account_id, expires_at) VALUES (?, ?, ?)", [
+          tokenHash, account.id, new Date(Date.now() + 3600e3).toISOString(),
+        ]);
+        try { await sendResetEmail(email, token); } catch {}
+      }
+    }
+    return res.status(200).json({ ok: true });
+  }
+
+  if (mode === "reset_password") {
+    const token = clean(req.body?.token, 200);
+    const password = String(req.body?.password || "");
+    if (!token) return res.status(400).json({ ok: false, error: "Reset link is missing. Request a new one." });
+    if (password.length < 8) return res.status(400).json({ ok: false, error: "Password must be at least 8 characters" });
+    const tokenHash = createHash("sha256").update(token).digest("hex");
+    const rows = await turso(
+      "SELECT account_id FROM password_resets WHERE token_hash = ? AND expires_at > ?",
+      [tokenHash, new Date().toISOString()]
+    );
+    if (!rows[0]) return res.status(400).json({ ok: false, error: "Reset link expired or already used. Request a new one." });
+    const passwordHash = await hashPassword(password);
+    await turso("UPDATE accounts SET password_hash = ? WHERE id = ?", [passwordHash, rows[0].account_id]);
+    await turso("DELETE FROM password_resets WHERE account_id = ?", [rows[0].account_id]);
+    await turso("DELETE FROM sessions WHERE account_id = ?", [rows[0].account_id]);
+    return res.status(200).json({ ok: true });
   }
 
   if (mode === "login") {
