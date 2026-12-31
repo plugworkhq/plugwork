@@ -2,7 +2,7 @@
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow">
-<title>PlugWork Admin — NIN Review</title>
+<title>PlugWork Admin — Worker, Business & Safety Review</title>
 <style>
 *{box-sizing:border-box}body{font-family:system-ui;margin:0;background:#04120a;color:#fff}
 main{max-width:900px;margin:auto;padding:24px 16px 60px}
@@ -38,14 +38,14 @@ nav.policies a{border-color:#b6c2d2!important;background:#fff}
 input,select,textarea{background:#fff!important;color:#16283f!important;border:1px solid #b6c2d2!important}
 button{background:#0a7a42!important;color:#fff!important}
 </style></head><body><main>
-<h1>PlugWork — NIN review</h1>
-<p>Private admin only. Documents were uploaded on the website — never WhatsApp, never email. Check: name on NIN slip/card matches account + bank name, face matches selfie, photo is clear and not a screenshot of someone else's document.</p>
+<h1>PlugWork — trust & safety review</h1>
+<p>Private admin only. Documents were uploaded on the website — never WhatsApp, never email. Workers: NIN name matches account + bank, face matches selfie. Businesses: responsible-person ID matches selfie, CAC name/number or address proof matches workplace, supervisor is reachable. <b>Do not dispatch workers to a pending/rejected/suspended business.</b> Review urgent safety reports first.</p>
 <div class="card">
 <label>Admin token<input id="token" type="password" autocomplete="off" placeholder="ADMIN_REVIEW_TOKEN"></label>
 <button id="load">Load submissions</button>
 <p id="msg"></p>
 </div>
-<div id="list"></div>
+<h2>Worker NIN submissions</h2><div id="list"></div><h2>Business / host verification</h2><div id="biz-list"></div><h2>Worker safety check-ins & reports</h2><div id="report-list"></div>
 <script>
 var tokenEl=document.getElementById('token'),msg=document.getElementById('msg'),list=document.getElementById('list');
 tokenEl.value=sessionStorage.getItem('pw_admin')||'';
@@ -103,4 +103,91 @@ async function load(){
 }
 document.getElementById('load').onclick=load;
 if(tokenEl.value)load();
-</script></main></body></html>
+</script></main>
+<script>
+(function(){
+var tokenEl=document.getElementById('token'),msg=document.getElementById('msg');
+function tok(){return tokenEl.value.trim();}
+async function api(path,opts){opts=opts||{};opts.headers=Object.assign({'x-admin-token':tok()},opts.headers||{});return fetch(path,opts);}
+function el(tag,text){var e=document.createElement(tag);if(text!=null)e.textContent=text;return e;}
+async function loadBusinesses(){
+ var wrap=document.getElementById('biz-list');wrap.innerHTML='';
+ var r=await api('/api/business-safety?admin=businesses');var j=await r.json().catch(function(){return{};});
+ if(!r.ok||!j.ok){wrap.appendChild(el('div',j.error||'Could not load businesses.')).className='card';return;}
+ if(!j.businesses.length){var c=el('div','No business verifications yet.');c.className='card';wrap.appendChild(c);return;}
+ j.businesses.forEach(function(b){
+  var card=el('div');card.className='card';
+  var head=el('b',(b.legal_name||'Business')+' ');card.appendChild(head);
+  var pill=el('span',b.status);pill.className='pill '+b.status;card.appendChild(pill);
+  var lines=[
+   'Type: '+b.business_type+(b.cac_number?' · CAC: '+b.cac_number:''),
+   'Responsible: '+b.contact_name+' ('+b.contact_role+') · ID: '+b.id_type,
+   'Workplace: '+b.workplace_address+', '+b.city+', '+b.state,
+   'Supervisor: '+b.supervisor_name+' · '+b.supervisor_phone,
+   b.emergency_name?'Emergency: '+b.emergency_name+' · '+b.emergency_phone:'',
+   b.website?'Website/social: '+b.website:'',
+   'Hazards: '+(b.hazards||'-'),'PPE/tools: '+(b.ppe||'-'),
+   'Submitted: '+(b.submitted_at||'')+(b.review_note?' · Note: '+b.review_note:'')
+  ].filter(Boolean);
+  lines.forEach(function(t){card.appendChild(el('br'));var sm=el('small',t);card.appendChild(sm);});
+  var grid=el('div');grid.className='grid';
+  [['id','Responsible-person ID'],['selfie','Selfie'],['cac','CAC certificate'],['address','Address proof']].forEach(function(pair){
+   var box=el('div');box.appendChild(el('p',pair[1]));
+   var img=el('img');img.className='doc';img.alt=pair[1];box.appendChild(img);grid.appendChild(box);
+   api('/api/business-safety?admin=image&id='+b.id+'&kind='+pair[0]).then(async function(rr){
+    if(rr.ok)img.src=URL.createObjectURL(await rr.blob());else img.alt='Not uploaded / could not load';
+   });
+  });
+  card.appendChild(grid);
+  var risk=el('select');['unassessed','low','medium','high'].forEach(function(v){var o=el('option',v);o.value=v;if(b.risk_level===v)o.selected=true;risk.appendChild(o);});
+  risk.setAttribute('aria-label','Risk level');card.appendChild(risk);
+  var checks=el('input');checks.placeholder='Checks done e.g. ID/selfie match, CAC name matches, supervisor called, address proof matches';checks.value=b.checks||'';card.appendChild(checks);
+  var note=el('input');note.placeholder='Note for business (optional)';card.appendChild(note);
+  var actions=el('div');actions.className='grid';
+  [['approved','Approve business'],['needs_resubmit','Ask re-upload'],['rejected','Reject'],['suspended','Suspend']].forEach(function(pair){
+   var btn=el('button',pair[1]);if(pair[0]==='rejected'||pair[0]==='suspended')btn.className='danger';if(pair[0]==='needs_resubmit')btn.className='ghost';
+   btn.onclick=async function(){btn.disabled=true;
+    var rr=await api('/api/business-safety',{method:'POST',headers:{'Content-Type':'application/json'},
+     body:JSON.stringify({mode:'business_review',id:b.id,status:pair[0],risk_level:risk.value,checks:checks.value,note:note.value})});
+    var jj=await rr.json().catch(function(){return{};});
+    if(!rr.ok||!jj.ok){msg.textContent=jj.error||'Business review failed.';btn.disabled=false;return;}
+    msg.textContent='Business saved: '+b.legal_name+' — '+jj.status;loadAll();};
+   actions.appendChild(btn);
+  });
+  card.appendChild(actions);wrap.appendChild(card);
+ });
+}
+async function loadReports(){
+ var wrap=document.getElementById('report-list');wrap.innerHTML='';
+ var r=await api('/api/business-safety?admin=reports');var j=await r.json().catch(function(){return{};});
+ if(!r.ok||!j.ok){var c=el('div',j.error||'Could not load safety reports.');c.className='card';wrap.appendChild(c);return;}
+ if(!j.reports.length){var c2=el('div','No safety check-ins/reports yet.');c2.className='card';wrap.appendChild(c2);return;}
+ j.reports.forEach(function(rep){
+  var card=el('div');card.className='card';
+  card.appendChild(el('b',(Number(rep.urgent)?'URGENT — ':'')+rep.report_type+' · '+rep.worker_name+' '));
+  var pill=el('span',rep.status);pill.className='pill '+(rep.status==='resolved'?'approved':Number(rep.urgent)?'rejected':'');card.appendChild(pill);
+  [rep.worker_phone+' · '+(rep.created_at||''),'Business/host: '+rep.business_name,'Location: '+rep.shift_location,
+   rep.details?'Details: '+rep.details:'',rep.latitude?'Shared location: '+rep.latitude+', '+rep.longitude:'',
+   rep.review_note?'Admin note: '+rep.review_note:''].filter(Boolean).forEach(function(t){
+    card.appendChild(el('br'));card.appendChild(el('small',t));});
+  var note=el('input');note.placeholder='Admin note / action taken';card.appendChild(note);
+  var actions=el('div');actions.className='grid';
+  [['in_review','In review'],['escalated','Escalate'],['resolved','Resolve']].forEach(function(pair){
+   var btn=el('button',pair[1]);if(pair[0]==='escalated')btn.className='danger';if(pair[0]==='in_review')btn.className='ghost';
+   btn.onclick=async function(){btn.disabled=true;
+    var rr=await api('/api/business-safety',{method:'POST',headers:{'Content-Type':'application/json'},
+     body:JSON.stringify({mode:'report_review',id:rep.id,status:pair[0],note:note.value})});
+    var jj=await rr.json().catch(function(){return{};});
+    if(!rr.ok||!jj.ok){msg.textContent=jj.error||'Report review failed.';btn.disabled=false;return;}
+    msg.textContent='Safety report saved: '+jj.status;loadAll();};
+   actions.appendChild(btn);
+  });
+  card.appendChild(actions);wrap.appendChild(card);
+ });
+}
+function loadAll(){if(typeof load==='function')load();loadBusinesses();loadReports();}
+var old=document.getElementById('load');old.onclick=loadAll;
+if(tokenEl.value){loadBusinesses();loadReports();}
+})();
+</script>
+</body></html>
