@@ -25,7 +25,7 @@
 // Until GOOGLE_CLIENT_ID is set, GET returns { configured:false } and
 // POST returns 503 — the site shows Google as "coming soon", never fake.
 
-import { createPublicKey, verify as cryptoVerify } from "node:crypto";
+import { createPublicKey, verify as cryptoVerify, randomBytes, createHash } from "node:crypto";
 
 const GOOGLE_CERTS_URL = "https://www.googleapis.com/oauth2/v3/certs";
 const ISSUERS = new Set(["accounts.google.com", "https://accounts.google.com"]);
@@ -125,6 +125,49 @@ async function notifyEmail(type, data) {
   });
 }
 
+// Give Google users the same session cookie as password accounts, so
+// they can use signed-in website features (e.g. NIN verification upload
+// at /api/verify). Links by Google-verified email only; never hijacks a
+// password account that merely shares a phone number.
+async function startGoogleSession(res, type, profile, googleUser, now) {
+  await turso(
+    `CREATE TABLE IF NOT EXISTS accounts (
+       id INTEGER PRIMARY KEY AUTOINCREMENT, account_type TEXT, name TEXT,
+       city TEXT, phone TEXT UNIQUE, email TEXT, password_hash TEXT,
+       created_at TEXT)`,
+    []
+  );
+  await turso(
+    "CREATE TABLE IF NOT EXISTS sessions (token_hash TEXT PRIMARY KEY, account_id INTEGER, expires_at TEXT)",
+    []
+  );
+  let phone = String(profile.phone || "").replace(/\D/g, "");
+  if (phone.startsWith("234") && phone.length === 13) phone = "0" + phone.slice(3);
+  const email = googleUser.email.toLowerCase();
+  const cell = (rows, i) => rows?.[0]?.[i]?.value ?? null;
+  let accountId = cell(await turso("SELECT id FROM accounts WHERE email = ?", [email]), 0);
+  if (!accountId) {
+    const phoneOwner = cell(await turso("SELECT id FROM accounts WHERE phone = ?", [phone]), 0);
+    if (phoneOwner) return; // phone belongs to another account; skip session
+    await turso(
+      "INSERT INTO accounts (account_type, name, city, phone, email, password_hash, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
+      [type, profile.name, profile.area || "Lagos", phone, email, "google", now]
+    );
+    accountId = cell(await turso("SELECT id FROM accounts WHERE email = ?", [email]), 0);
+  }
+  if (!accountId) return;
+  const token = randomBytes(32).toString("base64url");
+  const tokenHash = createHash("sha256").update(token).digest("hex");
+  const expires = new Date(Date.now() + 30 * 864e5).toISOString();
+  await turso("INSERT INTO sessions (token_hash, account_id, expires_at) VALUES (?, ?, ?)", [
+    tokenHash, String(accountId), expires,
+  ]);
+  res.setHeader(
+    "Set-Cookie",
+    `pw_session=${token}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=${30 * 86400}`
+  );
+}
+
 const PROFILE_FIELDS = {
   worker: ["name", "phone", "area", "work", "nin"],
   business: ["business", "name", "phone", "need"],
@@ -212,6 +255,7 @@ export default async function handler(req, res) {
     return res.status(502).json({ ok: false, error: "Could not save your signup. Please try again." });
   }
 
+  try { await startGoogleSession(res, type, profile, googleUser, now); } catch {}
   if (isNew) {
     try { await notifyEmail(type, data); } catch {}
   }
