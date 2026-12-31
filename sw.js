@@ -1,9 +1,10 @@
 /* PlugWork service worker — offline shell only. Never cache API/signup data. */
-const CACHE = "plugwork-shell-v9-business-safety";
+const CACHE = "plugwork-shell-v10-live-support";
 const SHELL = [
   "/",
   "/index.html",
   "/manifest.webmanifest",
+  "/support-widget.js",
   "/icons/icon-192.png",
   "/icons/icon-512.png",
   "/icons/icon-maskable-192.png",
