@@ -1,97 +1,72 @@
-// PlugWork professional email template — used for ALL PlugWork emails:
-// welcome, support replies/escalations, password reset and owner alerts.
-// Company pictures: logo + banner hosted on plugwork.ng/email-assets/
-// (deploy that folder with the site so images load in inboxes).
-// No emoji. Table-based, inline CSS for Gmail/Outlook/Apple Mail.
+// PlugWork Citizens-style email template v2 — used for ALL PlugWork emails:
+// welcome, support replies/escalations, password, alerts.
+// New logo hosted on plugwork.ng/email-assets (deploy that folder with the site).
+// No emoji. Table-based, inline CSS for Gmail/Outlook.
 
 const SITE = "https://plugwork.ng";
-const LOGO = `${SITE}/email-assets/plugwork-logo.jpg`;
-const BANNER = `${SITE}/email-assets/plugwork-banner.jpg`;
+const LOGO = `${SITE}/email-assets/plugwork-logo-on-white.png`;
 
 export function esc(v) {
   return String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 }
 
-// paragraphs: array of plain-text strings (escaped, \n -> <br>)
-// bullets: optional array of plain-text strings
-// cta: {label, url} optional
-export function renderEmail({ preheader = "", heading = "", paragraphs = [], bullets = [], cta = null, note = "" } = {}) {
+// paragraphs: array of plain-text strings (escaped here)
+// bullets: optional array of plain-text strings (rendered as green-check steps)
+// cta: {label, url} optional; note: optional plain-text safety/info box
+// greeting/name: optional, rendered as "Hi <name>,"
+export function renderEmail({ preheader = "", heading = "", paragraphs = [], bullets = [], cta = null, note = "", greeting = "", name = "" } = {}) {
+  const hi = greeting || (name ? `Hi ${esc(name)},` : "");
   const paras = paragraphs.map((p) =>
-    `<p style="margin:0 0 16px;font-size:16px;line-height:1.65;color:#1c2b3a;">${esc(p).replace(/\n/g, "<br>")}</p>`).join("");
+    `<p style="margin:0 0 16px;font-size:16px;line-height:1.7;color:#334155;">${esc(p)}</p>`).join("");
   const list = bullets.length
-    ? `<table role="presentation" cellpadding="0" cellspacing="0" style="margin:0 0 18px;">${bullets.map((b) =>
-        `<tr><td style="padding:4px 10px 4px 0;vertical-align:top;color:#0a7d3b;font-weight:bold;">&#10003;</td><td style="padding:4px 0;font-size:15px;line-height:1.6;color:#1c2b3a;">${esc(b)}</td></tr>`).join("")}</table>`
+    ? `<table role="presentation" cellpadding="0" cellspacing="0" style="margin:4px 0 20px;">` +
+      bullets.map((b) => `<tr><td style="padding:4px 10px 4px 0;vertical-align:top;color:#16a34a;font-weight:700;">&#10003;</td><td style="padding:4px 0;font-size:16px;line-height:1.6;color:#334155;">${esc(b)}</td></tr>`).join("") +
+      `</table>`
     : "";
   const button = cta
-    ? `<table role="presentation" cellpadding="0" cellspacing="0" style="margin:6px 0 20px;"><tr><td style="background:#0a7d3b;border-radius:10px;"><a href="${esc(cta.url)}" style="display:inline-block;padding:14px 28px;font-size:16px;font-weight:bold;color:#ffffff;text-decoration:none;">${esc(cta.label)}</a></td></tr></table>`
+    ? `<table role="presentation" cellpadding="0" cellspacing="0" style="margin:8px 0 24px;"><tr><td style="border-radius:999px;background:#16a34a;"><a href="${esc(cta.url)}" style="display:inline-block;padding:14px 32px;font-size:16px;font-weight:700;color:#ffffff;text-decoration:none;border-radius:999px;">${esc(cta.label)}</a></td></tr></table>`
     : "";
   const noteHtml = note
-    ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 18px;"><tr><td style="background:#fff7e6;border:1px solid #f0d48a;border-radius:10px;padding:14px 16px;font-size:14px;line-height:1.6;color:#5c4a12;">${esc(note)}</td></tr></table>`
+    ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:8px 0 4px;background:#f0fdf4;border:1px solid #bbf7d0;border-radius:12px;"><tr><td style="padding:16px 18px;font-size:14px;line-height:1.6;color:#166534;"><strong>Stay safe:</strong> ${esc(note)}</td></tr></table>`
     : "";
-
-  const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head>
-<body style="margin:0;padding:0;background:#eef3f1;font-family:Arial,Helvetica,sans-serif;">
+  return `<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(heading || "PlugWork")}</title></head>
+<body style="margin:0;padding:0;background:#eef1f4;font-family:Arial,Helvetica,sans-serif;">
 <div style="display:none;max-height:0;overflow:hidden;">${esc(preheader)}</div>
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#eef3f1;padding:24px 12px;"><tr><td align="center">
-<table role="presentation" width="600" cellpadding="0" cellspacing="0" style="width:100%;max-width:600px;background:#ffffff;border-radius:16px;overflow:hidden;">
-<tr><td style="background:#071d33;padding:22px 28px;">
-<table role="presentation" cellpadding="0" cellspacing="0"><tr>
-<td style="vertical-align:middle;"><img src="${LOGO}" width="64" height="64" alt="PlugWork" style="display:block;border-radius:14px;"></td>
-<td style="vertical-align:middle;padding-left:16px;">
-<div style="font-size:26px;font-weight:bold;color:#ffffff;">Plug<span style="color:#22c55e;">Work</span></div>
-<div style="font-size:12px;letter-spacing:2px;color:#c9d6e3;">NIGERIA &middot; ALL 36 STATES + FCT</div>
-</td></tr></table></td></tr>
-<tr><td><img src="${BANNER}" width="600" alt="PlugWork workers on shift in Nigeria" style="display:block;width:100%;max-width:600px;height:auto;"></td></tr>
-<tr><td style="padding:30px 28px 8px;">
-${heading ? `<h1 style="margin:0 0 16px;font-size:24px;line-height:1.3;color:#071d33;">${esc(heading)}</h1>` : ""}
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#eef1f4;padding:28px 12px;"><tr><td align="center">
+<table role="presentation" width="600" cellpadding="0" cellspacing="0" style="width:600px;max-width:100%;background:#ffffff;border-radius:16px;overflow:hidden;">
+<tr><td align="center" style="padding:34px 32px 8px;background:#ffffff;">
+<a href="${SITE}"><img src="${LOGO}" width="280" alt="PlugWork" style="display:block;width:280px;max-width:85%;height:auto;border:0;"></a>
+<div style="margin-top:14px;font-size:30px;font-weight:800;color:#0b2a4a;">Plug<span style="color:#16a34a;">Work</span></div>
+<div style="margin-top:6px;font-size:12px;font-weight:700;letter-spacing:2px;color:#64748b;">WORK HOURLY &middot; GET PAID HOURLY</div>
+</td></tr>
+<tr><td style="background:#16a34a;padding:12px 32px;text-align:center;color:#ffffff;font-size:14px;font-weight:700;letter-spacing:1px;">Jobs &amp; verified workers across all 36 states + FCT</td></tr>
+<tr><td style="padding:42px 44px 36px;">
+${hi ? `<p style="margin:0 0 14px;font-size:16px;line-height:1.7;color:#334155;">${hi}</p>` : ""}
+${heading ? `<h1 style="margin:0 0 18px;font-size:25px;line-height:1.3;color:#0b2a4a;">${esc(heading)}</h1>` : ""}
 ${paras}${list}${button}${noteHtml}
 </td></tr>
-<tr><td style="padding:0 28px;"><hr style="border:none;border-top:1px solid #e2e8f0;margin:6px 0 18px;">
-<table role="presentation" cellpadding="0" cellspacing="0"><tr>
-<td style="vertical-align:top;"><img src="${LOGO}" width="48" height="48" alt="PlugWork" style="display:block;border-radius:10px;"></td>
-<td style="vertical-align:top;padding-left:14px;font-size:14px;line-height:1.6;color:#1c2b3a;">
-<strong>PlugWork Support</strong><br>
-Work hourly. Get paid hourly.<br>
-<a href="${SITE}" style="color:#0a7d3b;font-weight:bold;text-decoration:none;">plugwork.ng</a> &middot;
-<a href="mailto:help@plugwork.ng" style="color:#0a7d3b;text-decoration:none;">help@plugwork.ng</a><br>
-<span style="color:#5b6b7b;">Instagram @plugworkhq &middot; TikTok @plugwork.ng</span>
-</td></tr></table></td></tr>
-<tr><td style="padding:20px 28px 26px;font-size:12px;line-height:1.6;color:#7a8a99;">
-Never pay anyone to join PlugWork. Never send NIN, ID, selfie or bank details by email or WhatsApp &mdash; verification happens only on <a href="${SITE}" style="color:#0a7d3b;">plugwork.ng</a>. WhatsApp is for support only.<br>
-PlugWork &mdash; connecting verified workers with businesses across Nigeria.
+<tr><td style="padding:26px 44px 34px;border-top:1px solid #e2e8f0;font-size:13px;line-height:1.7;color:#64748b;">
+Need help? Visit <a href="${SITE}" style="color:#16a34a;">plugwork.ng</a> or email <a href="mailto:help@plugwork.ng" style="color:#16a34a;">help@plugwork.ng</a>.<br>
+Follow us: <a href="https://instagram.com/plugworkhq" style="color:#16a34a;">Instagram @plugworkhq</a> &middot; <a href="https://www.tiktok.com/@plugwork.ng" style="color:#16a34a;">TikTok @plugwork.ng</a><br>
+PlugWork will never ask for your password or ask you to pay to get a job. Report anything suspicious to help@plugwork.ng.<br>
+<span style="color:#94a3b8;">You received this email because you have a PlugWork account or contacted PlugWork. To unsubscribe from non-essential emails, reply to this email or contact help@plugwork.ng.</span>
 </td></tr>
 </table></td></tr></table></body></html>`;
-
-  const text = [
-    heading, "",
-    ...paragraphs, "",
-    ...bullets.map((b) => `- ${b}`),
-    cta ? `\n${cta.label}: ${cta.url}` : "",
-    note ? `\n${note}` : "",
-    "",
-    "PlugWork Support",
-    "Work hourly. Get paid hourly.",
-    "https://plugwork.ng | help@plugwork.ng",
-    "Instagram @plugworkhq | TikTok @plugwork.ng",
-    "",
-    "Never pay anyone to join PlugWork. Never send NIN, ID, selfie or bank details by email or WhatsApp — verification happens only on plugwork.ng. WhatsApp is for support only.",
-  ].filter((l) => l !== undefined).join("\n");
-
-  return { html, text };
 }
 
-export async function sendPlugWorkEmail({ to, subject, replyTo, ...content }) {
-  if (!process.env.RESEND_API_KEY || !to) return false;
-  const { html, text } = renderEmail(content);
-  const res = await fetch("https://api.resend.com/emails", {
-    method: "POST",
-    headers: { Authorization: `Bearer ${process.env.RESEND_API_KEY}`, "Content-Type": "application/json" },
-    body: JSON.stringify({
-      from: process.env.SIGNUP_FROM_EMAIL || "PlugWork <onboarding@resend.dev>",
-      to: Array.isArray(to) ? to : [to],
-      reply_to: replyTo || undefined,
-      subject, html, text,
-    }),
-  });
-  return res.ok;
+export async function sendPlugWorkEmail({ to, subject, html, text, replyTo } = {}) {
+  const key = process.env.RESEND_API_KEY;
+  const from = process.env.SIGNUP_FROM_EMAIL || "PlugWork <hello@plugwork.ng>";
+  if (!key || !to || !subject || !html) return { ok: false, skipped: true };
+  try {
+    const res = await fetch("https://api.resend.com/emails", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ from, to, subject, html, ...(text ? { text } : {}), ...(replyTo ? { reply_to: replyTo } : {}) }),
+    });
+    const data = await res.json().catch(() => ({}));
+    return { ok: res.ok, id: data.id || null, error: res.ok ? null : (data.message || `Resend ${res.status}`) };
+  } catch (e) {
+    return { ok: false, error: String(e && e.message || e) };
+  }
 }
