@@ -60,7 +60,7 @@ async function load(){
  msg.textContent=j.submissions.length+' submission(s). Pending first.';
  list.innerHTML=j.submissions.map(function(s){
   return '<div class="card" data-id="'+s.id+'"><b></b> <span class="pill '+s.status+'">'+s.status+'</span>'+
-  '<br><small>Phone: '+s.phone+' · Submitted: '+(s.submitted_at||'')+'</small>'+
+  '<br><small class="phone-line"></small>'+
   (s.review_note?'<br><small>Note: <span class="note"></span></small>':'')+
   '<div class="grid"><div><p>NIN slip/card</p><img class="doc" data-kind="nin" alt="NIN document"></div>'+
   '<div><p>Selfie</p><img class="doc" data-kind="selfie" alt="Selfie"></div></div>'+
@@ -73,7 +73,7 @@ async function load(){
  // Fill names/notes as text (never HTML), then load private images.
  j.submissions.forEach(function(s,i){
   var card=list.children[i];if(!card)return;
-  card.querySelector('b').textContent=s.name||'Worker';
+  card.querySelector('b').textContent=s.name||'Worker';card.querySelector('.phone-line').textContent='Phone: '+(s.phone||'')+' · Submitted: '+(s.submitted_at||'');
   var n=card.querySelector('.note');if(n)n.textContent=s.review_note||'';
   var bl=card.querySelector('.bank-line');
   if(bl)bl.textContent=s.bank_name+' · '+s.account_number+' · '+s.account_name;
