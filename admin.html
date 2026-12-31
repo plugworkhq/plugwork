@@ -61,7 +61,7 @@ async function load(){
      body:JSON.stringify({mode:'bank_review',id:s.bank_id,status:b.dataset.bank})});
     var j2=await r.json().catch(function(){return{};});
     if(!r.ok||!j2.ok){msg.textContent=j2.error||'Bank review failed.';b.disabled=false;return;}
-    msg.textContent='Bank saved: '+s.name+' → '+j2.status;load();};
+    msg.textContent='Bank saved: '+s.name+' — '+j2.status;load();};
   });
   card.querySelectorAll('img.doc').forEach(async function(img){
    var r=await api('/api/verify?admin=image&id='+s.id+'&kind='+img.dataset.kind);
@@ -74,7 +74,7 @@ async function load(){
      body:JSON.stringify({mode:'review',id:s.id,status:b.dataset.act,note:card.querySelector('.review-note').value})});
     var j2=await r.json().catch(function(){return{};});
     if(!r.ok||!j2.ok){msg.textContent=j2.error||'Review failed.';b.disabled=false;return;}
-    msg.textContent='Saved: '+s.name+' → '+j2.status;load();
+    msg.textContent='Saved: '+s.name+' — '+j2.status;load();
    };
   });
  });
