@@ -19,6 +19,10 @@
 // GET  ?admin=reports                       -> admin safety reports
 // POST {mode:"business_review", id,status,note,risk_level,checks}
 // POST {mode:"report_review", id,status,note}
+// POST {mode:"live_start"|"live_update"|"live_stop", ...} -> opt-in live
+//      location for an ACCEPTED shift only; worker can stop anytime,
+//      auto-expires (max 12h), admin-only map, never public.
+// GET  ?admin=live                         -> active live locations
 
 import { createHash, timingSafeEqual } from "node:crypto";
 
@@ -72,6 +76,11 @@ async function ensureTables() {
     business_name TEXT, shift_location TEXT, details TEXT,
     latitude TEXT, longitude TEXT, status TEXT DEFAULT 'open',
     review_note TEXT, created_at TEXT, reviewed_at TEXT)`, []);
+  await turso(`CREATE TABLE IF NOT EXISTS live_locations (
+    id INTEGER PRIMARY KEY AUTOINCREMENT, account_id INTEGER UNIQUE,
+    worker_name TEXT, worker_phone TEXT, business_name TEXT, shift_location TEXT,
+    latitude TEXT, longitude TEXT, accuracy_m TEXT,
+    status TEXT DEFAULT 'active', started_at TEXT, updated_at TEXT, expires_at TEXT)`, []);
 }
 function cookieToken(req) {
   const m = String(req.headers?.cookie || "").match(/(?:^|;\s*)pw_session=([^;]+)/);
@@ -142,6 +151,13 @@ export default async function handler(req, res) {
         FROM business_verifications ORDER BY (status='pending') DESC,submitted_at DESC LIMIT 200`);
       return res.status(200).json({ ok:true, businesses:rows });
     }
+    if (adminMode === "live") {
+      const nowIso = new Date().toISOString();
+      await turso("UPDATE live_locations SET status='expired' WHERE status='active' AND expires_at<?", [nowIso]);
+      const rows = await turso(`SELECT * FROM live_locations WHERE status='active'
+        ORDER BY updated_at DESC LIMIT 200`);
+      return res.status(200).json({ ok:true, live:rows });
+    }
     if (adminMode === "reports") {
       const rows = await turso(`SELECT * FROM safety_reports
         ORDER BY urgent DESC,(status='open') DESC,created_at DESC LIMIT 200`);
@@ -163,10 +179,14 @@ export default async function handler(req, res) {
     if (!account) return res.status(200).json({ ok:true, signed_in:false, status:"not_signed_in" });
     const rows = await turso(`SELECT ${PUBLIC_BIZ} FROM business_verifications WHERE account_id=?`, [account.id]);
     const reports = await turso("SELECT COUNT(*) AS n FROM safety_reports WHERE account_id=?", [account.id]);
+    await turso("UPDATE live_locations SET status='expired' WHERE account_id=? AND status='active' AND expires_at<?",
+      [account.id, new Date().toISOString()]);
+    const live = await turso("SELECT business_name,shift_location,latitude,longitude,accuracy_m,status,started_at,updated_at,expires_at FROM live_locations WHERE account_id=?", [account.id]);
     return res.status(200).json({
       ok:true, signed_in:true, account_type:account.account_type,
       status:rows[0]?.status || "not_submitted", business:rows[0] || null,
       safety_reports:Number(reports[0]?.n || 0),
+      live_location: live[0]?.status === "active" ? live[0] : null,
     });
   }
   if (req.method !== "POST") return res.status(405).json({ ok:false, error:"POST only" });
@@ -193,6 +213,61 @@ export default async function handler(req, res) {
     await turso("UPDATE safety_reports SET status=?,review_note=?,reviewed_at=? WHERE id=?",
       [status, note, now, Number(req.body?.id || 0)]);
     return res.status(200).json({ ok:true, status });
+  }
+
+
+  if (["live_start","live_update","live_stop"].includes(req.body?.mode)) {
+    const account = await sessionAccount(req).catch(() => null);
+    if (!account) return res.status(401).json({ ok:false, error:"Sign in first, then start live location for your accepted shift." });
+    if (account.account_type === "business") return res.status(403).json({ ok:false, error:"Live location is shared by worker accounts only." });
+    const now = new Date(), nowIso = now.toISOString();
+    if (req.body.mode === "live_stop") {
+      await turso("UPDATE live_locations SET status='stopped',updated_at=? WHERE account_id=? AND status='active'",
+        [nowIso, account.id]);
+      return res.status(200).json({ ok:true, status:"stopped" });
+    }
+    const lat = Number(req.body?.latitude), lng = Number(req.body?.longitude);
+    if (!Number.isFinite(lat) || !Number.isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180) {
+      return res.status(400).json({ ok:false, error:"Location could not be read. Allow location permission, then try again." });
+    }
+    const acc = Number(req.body?.accuracy_m);
+    const accuracy = Number.isFinite(acc) && acc >= 0 ? String(Math.round(acc)) : null;
+    if (req.body.mode === "live_update") {
+      const rows = await turso("SELECT status,expires_at,updated_at FROM live_locations WHERE account_id=?", [account.id]);
+      if (!rows[0] || rows[0].status !== "active" || rows[0].expires_at < nowIso) {
+        return res.status(409).json({ ok:false, error:"Live sharing has ended. Start it again for your accepted shift if you still want to share." });
+      }
+      if (now - new Date(rows[0].updated_at) < 10000) {
+        return res.status(200).json({ ok:true, status:"active", throttled:true, updated_at:rows[0].updated_at, expires_at:rows[0].expires_at });
+      }
+      await turso("UPDATE live_locations SET latitude=?,longitude=?,accuracy_m=?,updated_at=? WHERE account_id=? AND status='active'",
+        [lat.toFixed(6), lng.toFixed(6), accuracy, nowIso, account.id]);
+      return res.status(200).json({ ok:true, status:"active", updated_at:nowIso, expires_at:rows[0].expires_at });
+    }
+    // live_start: explicit opt-in for an accepted shift only.
+    if (req.body?.consent !== true || req.body?.shift_accepted !== true) {
+      return res.status(400).json({ ok:false, error:"Tick both boxes: you accepted this shift, and you agree to share live location with PlugWork admin until you stop it or it expires." });
+    }
+    const business = clean(req.body?.business_name, 160);
+    const location = clean(req.body?.shift_location, 300);
+    if (!business || !location) return res.status(400).json({ ok:false, error:"Add the business/host and shift location for this accepted shift." });
+    const hours = Math.min(12, Math.max(1, Number(req.body?.duration_hours) || 4));
+    const expires = new Date(now.getTime() + hours * 3600 * 1000).toISOString();
+    await turso(`INSERT INTO live_locations
+      (account_id,worker_name,worker_phone,business_name,shift_location,latitude,longitude,accuracy_m,status,started_at,updated_at,expires_at)
+      VALUES (?,?,?,?,?,?,?,?, 'active',?,?,?)
+      ON CONFLICT(account_id) DO UPDATE SET
+       worker_name=excluded.worker_name,worker_phone=excluded.worker_phone,
+       business_name=excluded.business_name,shift_location=excluded.shift_location,
+       latitude=excluded.latitude,longitude=excluded.longitude,accuracy_m=excluded.accuracy_m,
+       status='active',started_at=excluded.started_at,updated_at=excluded.updated_at,expires_at=excluded.expires_at`,
+      [account.id, account.name, account.phone, business, location,
+       lat.toFixed(6), lng.toFixed(6), accuracy, nowIso, nowIso, expires]);
+    try {
+      await notify(`Live location started: ${account.name}`,
+        `A worker started opt-in live location for an accepted shift on plugwork.ng.\n\nworker: ${account.name}\nphone: ${account.phone}\nbusiness/host: ${business}\nshift location: ${location}\nexpires: ${expires}\n\nView privately in admin (map link there): https://plugwork.ng/admin.html`);
+    } catch {}
+    return res.status(200).json({ ok:true, status:"active", started_at:nowIso, updated_at:nowIso, expires_at:expires });
   }
 
   if (req.body?.mode === "safety_report") {
