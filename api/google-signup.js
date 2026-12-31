@@ -25,6 +25,7 @@
 // Until GOOGLE_CLIENT_ID is set, GET returns { configured:false } and
 // POST returns 503 — the site shows Google as "coming soon", never fake.
 
+import { guard } from "./_security.js";
 import { createPublicKey, verify as cryptoVerify, randomBytes, createHash } from "node:crypto";
 
 const GOOGLE_CERTS_URL = "https://www.googleapis.com/oauth2/v3/certs";
@@ -194,6 +195,7 @@ const PROFILE_FIELDS = {
 };
 
 export default async function handler(req, res) {
+  if (req.method==="POST" && !guard(req,res,{key:"google",limit:30,maxBody:131072})) return;
   // The browser asks here for the (public) client ID. No ID configured
   // yet -> configured:false and the button stays "coming soon".
   if (req.method === "GET") {

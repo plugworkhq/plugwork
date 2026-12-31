@@ -23,6 +23,7 @@
 // work and wait as "pending". Owner alert via Resend contains NO
 // document images, only name/phone/status.
 
+import { guard } from "./_security.js";
 import { createHash, timingSafeEqual } from "node:crypto";
 
 const MAX_BYTES = 2_500_000; // per image, after browser compression
@@ -147,6 +148,8 @@ async function notifyOwner(account) {
 }
 
 export default async function handler(req, res) {
+  const adminReq = !!(req.query?.admin) || ["review","bank_review"].includes(req.body?.mode);
+  if ((req.method==="POST"||adminReq) && !guard(req,res,{key:adminReq?"admin":"verify",limit:adminReq?120:15,windowMs:adminReq?900e3:3600e3,maxBody:9000000})) return;
   res.setHeader("Cache-Control", "no-store");
   if (!process.env.TURSO_DATABASE_URL || !process.env.TURSO_AUTH_TOKEN) {
     return res.status(503).json({ ok: false, error: "Verification is not connected yet. Please try again shortly." });

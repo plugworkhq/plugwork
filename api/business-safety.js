@@ -24,6 +24,7 @@
 //      auto-expires (max 12h), admin-only map, never public.
 // GET  ?admin=live                         -> active live locations
 
+import { guard } from "./_security.js";
 import { createHash, timingSafeEqual } from "node:crypto";
 
 const MAX_BYTES = 2_500_000;
@@ -135,6 +136,9 @@ const PUBLIC_BIZ = `id,business_type,legal_name,trading_name,cac_number,contact_
   (cac_blob IS NOT NULL) AS has_cac,(address_blob IS NOT NULL) AS has_address_proof`;
 
 export default async function handler(req, res) {
+  const adminReq = !!(req.query?.admin) || ["business_review","report_review"].includes(req.body?.mode);
+  const live = req.body?.mode==="live_update";
+  if ((req.method==="POST"||adminReq) && !guard(req,res,{key:adminReq?"admin":live?"live":"bizsafety",limit:adminReq?120:live?240:30,windowMs:adminReq?900e3:3600e3,maxBody:16000000})) return;
   res.setHeader("Cache-Control", "no-store");
   if (!process.env.TURSO_DATABASE_URL || !process.env.TURSO_AUTH_TOKEN) {
     return res.status(503).json({ ok:false, error:"Business verification is not connected yet. Please try again shortly." });

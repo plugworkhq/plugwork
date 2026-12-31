@@ -54,7 +54,9 @@ async function notifyOwner(ticket) {
   return res.ok;
 }
 
+import { guard } from "./_security.js";
 export default async function handler(req, res) {
+  if (req.method==="POST" && !guard(req,res,{key:"support",limit:30})) return;
   if (req.method === "GET") {
     const whatsapp = clean(process.env.SUPPORT_WHATSAPP_NUMBER, 20).replace(/\D/g, "");
     return res.status(200).json({ ok: true, whatsapp: whatsapp || null, email: "plugworkhq.ng@gmail.com" });

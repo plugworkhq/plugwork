@@ -18,6 +18,7 @@
 // Optional: RESEND_API_KEY + SIGNUP_NOTIFY_EMAIL (owner alert on register).
 // Google accounts live in api/google-signup.js (google_users table).
 
+import { guard } from "./_security.js";
 import { randomBytes, scrypt, timingSafeEqual, createHash } from "node:crypto";
 import { promisify } from "node:util";
 
@@ -185,6 +186,7 @@ async function notifyOwner(type, data) {
 }
 
 export default async function handler(req, res) {
+  if (req.method==="POST") { const m=req.body?.mode; const lim=m==="login"?20:m==="request_reset"?5:15; const win=m==="login"||m==="request_reset"?900e3:3600e3; if(!guard(req,res,{key:"account-"+m,limit:lim,windowMs:win})) return; }
   if (!process.env.TURSO_DATABASE_URL || !process.env.TURSO_AUTH_TOKEN) {
     return res.status(503).json({ ok: false, error: "Accounts are not connected yet. Please try again shortly." });
   }

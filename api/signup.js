@@ -93,7 +93,9 @@ async function notifyEmail(type, data) {
   });
 }
 
+import { guard } from "./_security.js";
 export default async function handler(req, res) {
+  if (!guard(req,res,{key:"signup",limit:30})) return;
   if (req.method !== "POST") return res.status(405).json({ ok: false, error: "POST only" });
   if (!process.env.TURSO_DATABASE_URL || !process.env.TURSO_AUTH_TOKEN) {
     // Never fake a save: tell the visitor honestly until the backend is connected.
