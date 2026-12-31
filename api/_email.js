@@ -10,26 +10,15 @@ export function esc(v) {
   return String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 }
 
-// paragraphs: array of plain-text strings (escaped here)
-// bullets: optional array of plain-text strings (rendered as green-check steps)
-// cta: {label, url} optional; note: optional plain-text safety/info box
-// greeting/name: optional, rendered as "Hi <name>,"
+// paragraphs/bullets: arrays of plain-text strings; cta: {label, url}; note: safety box.
+// Returns { html, text } (API preserved from v1).
 export function renderEmail({ preheader = "", heading = "", paragraphs = [], bullets = [], cta = null, note = "", greeting = "", name = "" } = {}) {
   const hi = greeting || (name ? `Hi ${esc(name)},` : "");
-  const paras = paragraphs.map((p) =>
-    `<p style="margin:0 0 16px;font-size:16px;line-height:1.7;color:#334155;">${esc(p)}</p>`).join("");
-  const list = bullets.length
-    ? `<table role="presentation" cellpadding="0" cellspacing="0" style="margin:4px 0 20px;">` +
-      bullets.map((b) => `<tr><td style="padding:4px 10px 4px 0;vertical-align:top;color:#16a34a;font-weight:700;">&#10003;</td><td style="padding:4px 0;font-size:16px;line-height:1.6;color:#334155;">${esc(b)}</td></tr>`).join("") +
-      `</table>`
-    : "";
-  const button = cta
-    ? `<table role="presentation" cellpadding="0" cellspacing="0" style="margin:8px 0 24px;"><tr><td style="border-radius:999px;background:#16a34a;"><a href="${esc(cta.url)}" style="display:inline-block;padding:14px 32px;font-size:16px;font-weight:700;color:#ffffff;text-decoration:none;border-radius:999px;">${esc(cta.label)}</a></td></tr></table>`
-    : "";
-  const noteHtml = note
-    ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:8px 0 4px;background:#f0fdf4;border:1px solid #bbf7d0;border-radius:12px;"><tr><td style="padding:16px 18px;font-size:14px;line-height:1.6;color:#166534;"><strong>Stay safe:</strong> ${esc(note)}</td></tr></table>`
-    : "";
-  return `<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(heading || "PlugWork")}</title></head>
+  const paras = paragraphs.map((p) => `<p style="margin:0 0 16px;font-size:16px;line-height:1.7;color:#334155;">${esc(p)}</p>`).join("");
+  const list = bullets.length ? `<table role="presentation" cellpadding="0" cellspacing="0" style="margin:4px 0 20px;">` + bullets.map((b) => `<tr><td style="padding:4px 10px 4px 0;vertical-align:top;color:#16a34a;font-weight:700;">&#10003;</td><td style="padding:4px 0;font-size:16px;line-height:1.6;color:#334155;">${esc(b)}</td></tr>`).join("") + `</table>` : "";
+  const button = cta ? `<table role="presentation" cellpadding="0" cellspacing="0" style="margin:8px 0 24px;"><tr><td style="border-radius:999px;background:#16a34a;"><a href="${esc(cta.url)}" style="display:inline-block;padding:14px 32px;font-size:16px;font-weight:700;color:#ffffff;text-decoration:none;border-radius:999px;">${esc(cta.label)}</a></td></tr></table>` : "";
+  const noteHtml = note ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:8px 0 4px;background:#f0fdf4;border:1px solid #bbf7d0;border-radius:12px;"><tr><td style="padding:16px 18px;font-size:14px;line-height:1.6;color:#166534;"><strong>Stay safe:</strong> ${esc(note)}</td></tr></table>` : "";
+  const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(heading || "PlugWork")}</title></head>
 <body style="margin:0;padding:0;background:#eef1f4;font-family:Arial,Helvetica,sans-serif;">
 <div style="display:none;max-height:0;overflow:hidden;">${esc(preheader)}</div>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#eef1f4;padding:28px 12px;"><tr><td align="center">
@@ -52,21 +41,23 @@ PlugWork will never ask for your password or ask you to pay to get a job. Report
 <span style="color:#94a3b8;">You received this email because you have a PlugWork account or contacted PlugWork. To unsubscribe from non-essential emails, reply to this email or contact help@plugwork.ng.</span>
 </td></tr>
 </table></td></tr></table></body></html>`;
+  const text = [heading, ...(hi ? [hi.replace(/<[^>]*>/g, "")] : []), ...paragraphs, ...bullets.map((b) => `- ${b}`), ...(cta ? [`${cta.label}: ${cta.url}`] : []), ...(note ? [`Stay safe: ${note}`] : []), "", "PlugWork — plugwork.ng — help@plugwork.ng"].filter(Boolean).join("\n\n");
+  return { html, text };
 }
 
-export async function sendPlugWorkEmail({ to, subject, html, text, replyTo } = {}) {
+// Best-effort sender (Resend). Never throws; returns true only if Resend accepted.
+// content = renderEmail fields. API preserved from v1.
+export async function sendPlugWorkEmail({ to, subject, replyTo, ...content } = {}) {
   const key = process.env.RESEND_API_KEY;
-  const from = process.env.SIGNUP_FROM_EMAIL || "PlugWork <hello@plugwork.ng>";
-  if (!key || !to || !subject || !html) return { ok: false, skipped: true };
+  if (!key || !to || !subject) return false;
+  const from = process.env.SIGNUP_FROM_EMAIL || "PlugWork <onboarding@resend.dev>";
+  const { html, text } = renderEmail(content);
   try {
     const res = await fetch("https://api.resend.com/emails", {
       method: "POST",
       headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
-      body: JSON.stringify({ from, to, subject, html, ...(text ? { text } : {}), ...(replyTo ? { reply_to: replyTo } : {}) }),
+      body: JSON.stringify({ from, to: [to], subject, html, text, ...(replyTo ? { reply_to: replyTo } : {}) }),
     });
-    const data = await res.json().catch(() => ({}));
-    return { ok: res.ok, id: data.id || null, error: res.ok ? null : (data.message || `Resend ${res.status}`) };
-  } catch (e) {
-    return { ok: false, error: String(e && e.message || e) };
-  }
+    return res.ok;
+  } catch { return false; }
 }
