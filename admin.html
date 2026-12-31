@@ -45,7 +45,7 @@ button{background:#0a7a42!important;color:#fff!important}
 <button id="load">Load submissions</button>
 <p id="msg"></p>
 </div>
-<h2>Worker NIN submissions</h2><div id="list"></div><h2>Business / host verification</h2><div id="biz-list"></div><h2>Worker safety check-ins & reports</h2><div id="report-list"></div>
+<h2>Worker NIN submissions</h2><div id="list"></div><h2>Business / host verification</h2><div id="biz-list"></div><h2>Live location — accepted shifts (admin only)</h2><p>Workers opt in after accepting a shift; sharing stops on their tap or expiry (max 12h). Map opens in Google Maps. Never share a worker live map publicly or with a business by default — confirm arrival status instead.</p><div id="live-list"></div><h2>Worker safety check-ins & reports</h2><div id="report-list"></div>
 <script>
 var tokenEl=document.getElementById('token'),msg=document.getElementById('msg'),list=document.getElementById('list');
 tokenEl.value=sessionStorage.getItem('pw_admin')||'';
@@ -167,7 +167,7 @@ async function loadReports(){
   card.appendChild(el('b',(Number(rep.urgent)?'URGENT — ':'')+rep.report_type+' · '+rep.worker_name+' '));
   var pill=el('span',rep.status);pill.className='pill '+(rep.status==='resolved'?'approved':Number(rep.urgent)?'rejected':'');card.appendChild(pill);
   [rep.worker_phone+' · '+(rep.created_at||''),'Business/host: '+rep.business_name,'Location: '+rep.shift_location,
-   rep.details?'Details: '+rep.details:'',rep.latitude?'Shared location: '+rep.latitude+', '+rep.longitude:'',
+   rep.details?'Details: '+rep.details:'',rep.latitude?'Shared location: '+rep.latitude+', '+rep.longitude+' (open in Maps: google.com/maps?q='+rep.latitude+','+rep.longitude+')':'',
    rep.review_note?'Admin note: '+rep.review_note:''].filter(Boolean).forEach(function(t){
     card.appendChild(el('br'));card.appendChild(el('small',t));});
   var note=el('input');note.placeholder='Admin note / action taken';card.appendChild(note);
@@ -185,9 +185,29 @@ async function loadReports(){
   card.appendChild(actions);wrap.appendChild(card);
  });
 }
-function loadAll(){if(typeof load==='function')load();loadBusinesses();loadReports();}
+
+async function loadLive(){
+ var wrap=document.getElementById('live-list');if(!wrap)return;wrap.innerHTML='';
+ var r=await api('/api/business-safety?admin=live');var j=await r.json().catch(function(){return{};});
+ if(!r.ok||!j.ok){var c=el('div',j.error||'Could not load live locations.');c.className='card';wrap.appendChild(c);return;}
+ if(!j.live.length){var c2=el('div','No workers sharing live location right now.');c2.className='card';wrap.appendChild(c2);return;}
+ j.live.forEach(function(w){
+  var card=el('div');card.className='card';
+  card.appendChild(el('b',w.worker_name+' — live '));
+  var pill=el('span','active');pill.className='pill approved';card.appendChild(pill);
+  [w.worker_phone,'Business/host: '+w.business_name,'Shift location: '+w.shift_location,
+   'Last update: '+(w.updated_at||'')+(w.accuracy_m?' · accuracy ~'+w.accuracy_m+'m':''),
+   'Started: '+(w.started_at||'')+' · Expires: '+(w.expires_at||'')
+  ].filter(Boolean).forEach(function(t){card.appendChild(el('br'));card.appendChild(el('small',t));});
+  card.appendChild(el('br'));
+  var a=el('a','Open live map');a.href='https://www.google.com/maps?q='+encodeURIComponent(w.latitude+','+w.longitude);
+  a.target='_blank';a.rel='noopener';card.appendChild(a);
+  wrap.appendChild(card);
+ });
+}
+function loadAll(){if(typeof load==='function')load();loadBusinesses();loadReports();loadLive();}
 var old=document.getElementById('load');old.onclick=loadAll;
-if(tokenEl.value){loadBusinesses();loadReports();}
+if(tokenEl.value){loadBusinesses();loadReports();loadLive();}
 })();
 </script>
 </body></html>

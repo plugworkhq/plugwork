@@ -45,29 +45,32 @@
   ];
 
   var css = [
-    "#pw-support-btn,#pw-support-panel,#pw-support-panel *{box-sizing:border-box}",
+    ":host{all:initial;display:block;font:400 15px/1.45 Inter,system-ui,sans-serif;color:#0b1f3a}",
+    "#pw-support-btn,#pw-support-panel,#pw-support-panel *{box-sizing:border-box;margin:0}",
+    "#pw-support-btn,#pw-support-panel button,#pw-support-panel input,#pw-support-panel select,#pw-support-panel textarea{width:auto;font-family:Inter,system-ui,sans-serif}",
+    "#pw-support-panel form{margin:0;padding:0}",
     "#pw-support-btn{position:fixed;right:max(16px,env(safe-area-inset-right));bottom:96px;z-index:90;display:flex;align-items:center;gap:8px;max-width:calc(100vw - 24px);background:#0a7a42;color:#fff;border:0;border-radius:999px;padding:13px 18px;font:700 15px Inter,system-ui,sans-serif;box-shadow:0 12px 30px rgba(11,31,58,.28);cursor:pointer;min-height:48px}",
     "#pw-support-btn:focus-visible,#pw-support-panel button:focus-visible,#pw-support-panel a:focus-visible,#pw-support-panel input:focus-visible,#pw-support-panel textarea:focus-visible,#pw-support-panel select:focus-visible{outline:3px solid #0b1f3a;outline-offset:2px}",
     "#pw-support-panel{position:fixed;right:max(16px,env(safe-area-inset-right));bottom:156px;z-index:91;width:min(380px,calc(100vw - 32px));max-width:calc(100vw - 32px);max-height:min(640px,calc(100dvh - 180px));display:flex;flex-direction:column;background:#fff;color:#0b1f3a;border:1px solid #dbe5dd;border-radius:20px;box-shadow:0 24px 60px rgba(11,31,58,.30);font:400 15px/1.45 Inter,system-ui,sans-serif;overflow:hidden;overscroll-behavior:contain}",
     "#pw-support-panel[hidden]{display:none}",
     ".pw-head{flex:0 0 auto;background:#0b1f3a;color:#fff;padding:14px 16px;display:flex;justify-content:space-between;align-items:flex-start;gap:10px}",
     ".pw-head>div{min-width:0}.pw-head b{font-size:17px}.pw-head small{display:block;color:#c7d7e8;margin-top:2px;overflow-wrap:break-word}",
-    ".pw-close{flex:0 0 auto;background:transparent;border:0;color:#fff;font-size:22px;line-height:1;cursor:pointer;padding:6px;min-width:44px;min-height:44px}",
+    ".pw-close{width:auto;flex:0 0 auto;background:transparent;border:0;color:#fff;font-size:22px;line-height:1;cursor:pointer;padding:6px;min-width:44px;min-height:44px}",
     ".pw-log{flex:1 1 auto;min-height:0;padding:14px;overflow-y:auto;-webkit-overflow-scrolling:touch;display:flex;flex-direction:column;gap:10px;background:#f6faf7}",
     ".pw-msg{max-width:88%;padding:10px 12px;border-radius:14px;white-space:pre-wrap;overflow-wrap:anywhere}",
     ".pw-bot{background:#fff;border:1px solid #dbe5dd;align-self:flex-start;border-bottom-left-radius:4px}",
     ".pw-user{background:#0a7a42;color:#fff;align-self:flex-end;border-bottom-right-radius:4px}",
     ".pw-msg a{color:#0a7a42;font-weight:700;overflow-wrap:anywhere}",
     ".pw-chips{flex:0 0 auto;min-height:0;max-height:112px;overflow-y:auto;display:flex;flex-wrap:wrap;gap:8px;padding:0 14px 10px;background:#f6faf7}",
-    ".pw-chips button{max-width:100%;white-space:normal;text-align:left;background:#fff;border:1px solid #0a7a42;color:#0a7a42;border-radius:999px;padding:9px 12px;font:600 13px Inter,system-ui,sans-serif;cursor:pointer;min-height:40px}",
+    ".pw-chips button{width:auto;flex:0 1 auto;max-width:100%;white-space:normal;text-align:left;background:#fff;border:1px solid #0a7a42;color:#0a7a42;border-radius:999px;padding:9px 12px;font:600 13px Inter,system-ui,sans-serif;cursor:pointer;min-height:40px}",
     ".pw-form{flex:0 0 auto;display:flex;gap:8px;padding:12px;border-top:1px solid #dbe5dd;background:#fff}",
-    ".pw-form input{flex:1 1 auto;border:1px solid #b9c8bd;border-radius:12px;padding:11px;font:inherit;min-width:0}",
-    ".pw-send{flex:0 0 auto;background:#0a7a42;color:#fff;border:0;border-radius:12px;padding:0 16px;font:700 15px Inter,system-ui,sans-serif;cursor:pointer;min-height:48px}",
+    ".pw-form input{width:auto;flex:1 1 auto;border:1px solid #b9c8bd;border-radius:12px;padding:11px;font:inherit;min-width:0}",
+    ".pw-send{width:auto;flex:0 0 auto;background:#0a7a42;color:#fff;border:0;border-radius:12px;padding:0 16px;font:700 15px Inter,system-ui,sans-serif;cursor:pointer;min-height:48px}",
     ".pw-esc{flex:0 1 auto;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:12px 14px;border-top:1px solid #dbe5dd;background:#fff;display:flex;flex-direction:column;gap:8px}",
     ".pw-esc[hidden]{display:none}",
     ".pw-esc input,.pw-esc select,.pw-esc textarea{flex:0 0 auto;border:1px solid #b9c8bd;border-radius:12px;padding:11px;font:inherit;width:100%;max-width:100%}",
     ".pw-esc textarea{min-height:76px;resize:vertical}",
-    ".pw-esc button{flex:0 0 auto;background:#0b1f3a;color:#fff;border:0;border-radius:12px;padding:13px;font:700 15px Inter,system-ui,sans-serif;cursor:pointer;min-height:48px}",
+    ".pw-esc button{width:100%;flex:0 0 auto;background:#0b1f3a;color:#fff;border:0;border-radius:12px;padding:13px;font:700 15px Inter,system-ui,sans-serif;cursor:pointer;min-height:48px}",
     ".pw-wa{display:block;text-align:center;background:#128c4a;color:#fff!important;text-decoration:none;border-radius:12px;padding:13px;font-weight:700}",
     ".pw-note{font-size:12.5px;color:#52657c;overflow-wrap:anywhere}",
     ".pw-warn{background:#fef3c7;border-radius:10px;padding:9px 11px;font-size:13px}",
@@ -79,9 +82,17 @@
     "@media(prefers-reduced-motion:reduce){#pw-support-panel{scroll-behavior:auto}}"
   ].join("\n");
 
+  /* Isolate the widget in a Shadow DOM so homepage CSS (e.g. global
+     input,select,button{width:100%}) can never distort it, and widget CSS
+     can never leak into the page. Falls back to plain DOM + the explicit
+     resets above where Shadow DOM is unavailable. */
+  var host = document.createElement("div");
+  host.id = "plugwork-support-host";
+  host.style.cssText = "all:initial;position:fixed;right:0;bottom:0;width:0;height:0;z-index:2147483000";
+  var root = host.attachShadow ? host.attachShadow({ mode: "open" }) : host;
   var style = document.createElement("style");
   style.textContent = css;
-  document.head.appendChild(style);
+  root.appendChild(style);
 
   var btn = document.createElement("button");
   btn.id = "pw-support-btn";
@@ -89,7 +100,7 @@
   btn.setAttribute("aria-expanded", "false");
   btn.setAttribute("aria-controls", "pw-support-panel");
   btn.innerHTML = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4.5h16a1 1 0 0 1 1 1V16a1 1 0 0 1-1 1H9.5L4 21z"/></svg>Live support';
-  document.body.appendChild(btn);
+  root.appendChild(btn);
 
   var panel = document.createElement("section");
   panel.id = "pw-support-panel";
@@ -114,7 +125,8 @@
     '<span class="pw-wa-slot"></span>' +
     '<span class="pw-note">Prefer email? <a href="mailto:' + SUPPORT_EMAIL + '">' + SUPPORT_EMAIL + '</a>. In an emergency call 112 first.</span>' +
     '<span class="pw-esc-msg" role="status" aria-live="polite" style="font-weight:700"></span></form>';
-  document.body.appendChild(panel);
+  root.appendChild(panel);
+  document.body.appendChild(host);
 
   var log = panel.querySelector(".pw-log");
   var chips = panel.querySelector(".pw-chips");

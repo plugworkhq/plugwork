@@ -1,5 +1,5 @@
 /* PlugWork service worker — offline shell only. Never cache API/signup data. */
-const CACHE = "plugwork-shell-v11-support-mobile";
+const CACHE = "plugwork-shell-v12-support-isolated-live-location";
 const SHELL = [
   "/",
   "/index.html",
