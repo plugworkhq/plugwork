@@ -49,7 +49,7 @@
     "#pw-support-btn,#pw-support-panel,#pw-support-panel *{box-sizing:border-box;margin:0}",
     "#pw-support-btn,#pw-support-panel button,#pw-support-panel input,#pw-support-panel select,#pw-support-panel textarea{width:auto;font-family:Inter,system-ui,sans-serif}",
     "#pw-support-panel form{margin:0;padding:0}",
-    "#pw-support-btn{position:fixed;right:max(16px,env(safe-area-inset-right));bottom:96px;z-index:90;display:flex;align-items:center;gap:8px;max-width:calc(100vw - 24px);background:#0a7a42;color:#fff;border:0;border-radius:999px;padding:13px 18px;font:700 15px Inter,system-ui,sans-serif;box-shadow:0 12px 30px rgba(11,31,58,.28);cursor:pointer;min-height:48px}",
+    "#pw-support-btn{position:fixed;right:max(16px,env(safe-area-inset-right));bottom:96px;z-index:90;display:flex;align-items:center;justify-content:center;width:56px;height:56px;min-width:56px;min-height:56px;max-width:56px;background:#0a7a42;color:#fff;border:0;border-radius:50%;padding:0;box-shadow:0 12px 30px rgba(11,31,58,.28);cursor:pointer}",
     "#pw-support-btn:focus-visible,#pw-support-panel button:focus-visible,#pw-support-panel a:focus-visible,#pw-support-panel input:focus-visible,#pw-support-panel textarea:focus-visible,#pw-support-panel select:focus-visible{outline:3px solid #0b1f3a;outline-offset:2px}",
     "#pw-support-panel{position:fixed;right:max(16px,env(safe-area-inset-right));bottom:156px;z-index:91;width:min(380px,calc(100vw - 32px));max-width:calc(100vw - 32px);max-height:min(640px,calc(100dvh - 180px));display:flex;flex-direction:column;background:#fff;color:#0b1f3a;border:1px solid #dbe5dd;border-radius:20px;box-shadow:0 24px 60px rgba(11,31,58,.30);font:400 15px/1.45 Inter,system-ui,sans-serif;overflow:hidden;overscroll-behavior:contain}",
     "#pw-support-panel[hidden]{display:none}",
@@ -78,7 +78,7 @@
        never wider than the screen and never clipped top/bottom. The log and
        escalation form scroll internally instead of pushing Send off-screen.
        16px inputs stop iOS Safari auto-zoom, which shifted/clipped the panel. */
-    "@media(max-width:760px){#pw-support-btn{bottom:calc(92px + env(safe-area-inset-bottom));right:max(12px,env(safe-area-inset-right));padding:12px 15px}#pw-support-panel{left:max(8px,env(safe-area-inset-left));right:max(8px,env(safe-area-inset-right));width:auto;max-width:none;top:max(8px,env(safe-area-inset-top));bottom:max(8px,env(safe-area-inset-bottom));max-height:none;border-radius:18px}.pw-chips{flex-wrap:nowrap;overflow-x:auto;overflow-y:hidden;max-height:none;padding-bottom:12px;scrollbar-width:none}.pw-chips::-webkit-scrollbar{display:none}.pw-chips button{flex:0 0 auto;white-space:nowrap}.pw-form input,.pw-esc input,.pw-esc select,.pw-esc textarea{font-size:16px}.pw-msg{max-width:92%}.pw-head{padding:10px 12px}.pw-head small{font-size:13px}}",
+    "@media(max-width:760px){#pw-support-btn{bottom:calc(92px + env(safe-area-inset-bottom));right:max(12px,env(safe-area-inset-right));width:56px;height:56px;padding:0}#pw-support-panel{left:max(8px,env(safe-area-inset-left));right:max(8px,env(safe-area-inset-right));width:auto;max-width:none;top:max(8px,env(safe-area-inset-top));bottom:max(8px,env(safe-area-inset-bottom));max-height:none;border-radius:18px}.pw-chips{flex-wrap:nowrap;overflow-x:auto;overflow-y:hidden;max-height:none;padding-bottom:12px;scrollbar-width:none}.pw-chips::-webkit-scrollbar{display:none}.pw-chips button{flex:0 0 auto;white-space:nowrap}.pw-form input,.pw-esc input,.pw-esc select,.pw-esc textarea{font-size:16px}.pw-msg{max-width:92%}.pw-head{padding:10px 12px}.pw-head small{font-size:13px}}",
     "@media(prefers-reduced-motion:reduce){#pw-support-panel{scroll-behavior:auto}}"
   ].join("\n");
 
@@ -99,7 +99,9 @@
   btn.type = "button";
   btn.setAttribute("aria-expanded", "false");
   btn.setAttribute("aria-controls", "pw-support-panel");
-  btn.innerHTML = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4.5h16a1 1 0 0 1 1 1V16a1 1 0 0 1-1 1H9.5L4 21z"/></svg>Live support';
+  btn.setAttribute("aria-label", "Live support");
+  btn.title = "Live support";
+  btn.innerHTML = '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4.5h16a1 1 0 0 1 1 1V16a1 1 0 0 1-1 1H9.5L4 21z"/></svg>';
   root.appendChild(btn);
 
   var panel = document.createElement("section");
