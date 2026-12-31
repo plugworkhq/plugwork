@@ -7,4 +7,12 @@
   <url><loc>https://plugwork.ng/#shifts</loc><changefreq>daily</changefreq><priority>0.8</priority></url>
   <url><loc>https://plugwork.ng/privacy.html</loc><changefreq>monthly</changefreq><priority>0.3</priority></url>
   <url><loc>https://plugwork.ng/terms.html</loc><changefreq>monthly</changefreq><priority>0.3</priority></url>
+  <url><loc>https://plugwork.ng/policies.html</loc><changefreq>monthly</changefreq><priority>0.4</priority></url>
+  <url><loc>https://plugwork.ng/worker-agreement.html</loc><changefreq>monthly</changefreq><priority>0.4</priority></url>
+  <url><loc>https://plugwork.ng/business-agreement.html</loc><changefreq>monthly</changefreq><priority>0.4</priority></url>
+  <url><loc>https://plugwork.ng/code-of-conduct.html</loc><changefreq>monthly</changefreq><priority>0.4</priority></url>
+  <url><loc>https://plugwork.ng/cancellation-policy.html</loc><changefreq>monthly</changefreq><priority>0.4</priority></url>
+  <url><loc>https://plugwork.ng/payment-policy.html</loc><changefreq>monthly</changefreq><priority>0.4</priority></url>
+  <url><loc>https://plugwork.ng/safety-policy.html</loc><changefreq>monthly</changefreq><priority>0.4</priority></url>
+  <url><loc>https://plugwork.ng/anti-scam.html</loc><changefreq>monthly</changefreq><priority>0.4</priority></url>
 </urlset>
